@@ -410,16 +410,17 @@ Both steps run the access checks that [Prescribing Controlled Substances](../../
 They also check the EPCS requirements of a controlled prescription, for example:
 
 * the medication has a valid DEA schedule and an NDC
-* the prescriber's `PractitionerRole` has a DEA number
+* the prescriber's `PractitionerRole` has a valid DEA number
 * the prescriber and the pharmacy have the `ControlledSubstance` service level
 * the patient's and the prescriber's addresses are complete
 
-For a `denied` or `pending` response:
+The module sends a `denied` or `pending` response unsigned and skips the access checks.
+Of the EPCS requirements, it checks only:
 
-* the module sends it unsigned, without the access checks and the EPCS requirements
-* a `pending` response still requires the `ControlledSubstance` service level of the prescriber and the pharmacy
+* the medication code has one DEA schedule with a supported coding system and a code, unless the medication is a [compound](../compound-medications.md)
+* for `pending`, the prescriber and the pharmacy have the `ControlledSubstance` service level
 
-For a decision that is not a fillable response, `POST /e-prescription/rx/ready-to-sign` runs the access checks and then returns `422` with `epcs-ready-to-sign-not-applicable`.
+For a response that is not fillable, `POST /e-prescription/rx/ready-to-sign` runs the access checks and then returns `422` with `epcs-ready-to-sign-not-applicable`.
 
 <details>
 
