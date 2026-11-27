@@ -391,3 +391,56 @@ specialty:
     text: Family Medicine
 ...
 ```
+
+### Controlled Prescriptions
+
+For a [controlled prescription](../../epcs/dea-schedules.md), the decision determines whether the prescriber signs the response with EPCS.
+The module signs only a **fillable response**, which authorizes the pharmacy to dispense:
+
+* `approved` or `approved-with-changes`, for the request codes the [compatibility table](#setting-a-decision) allows them
+* `validated` for **U**
+
+To send a fillable response for a controlled prescription:
+
+1. Mark the response ready to sign: send the body of your `respond-to-change` request to `POST /e-prescription/rx/ready-to-sign`.
+2. Sign and send the response: send the same body to `POST /e-prescription/rx/respond-to-change`, with the prescriber's two-factor code in `twoFactorCode`.
+
+Both steps run the checks that [Prescribing Controlled Substances](../../epcs/access-management/README.md#prescribing-controlled-substances) lists.
+They also check the EPCS requirements of a controlled prescription, for example:
+
+* the medication has a valid DEA schedule and an NDC
+* the prescriber's `PractitionerRole` has a DEA number
+* the prescriber and the pharmacy have the `ControlledSubstance` service level
+* the addresses are complete
+
+The module sends a `denied` or `pending` response unsigned, without the acting user checks and the EPCS requirements.
+A `pending` response still requires the `ControlledSubstance` service level of the prescriber and the pharmacy.
+
+For a decision that is not a fillable response, `POST /e-prescription/rx/ready-to-sign` runs the acting user checks and then returns `422` with `epcs-ready-to-sign-not-applicable`.
+
+<details>
+
+<summary>Error Response</summary>
+
+```json
+{
+  "resourceType": "OperationOutcome",
+  "issue": [
+    {
+      "severity": "error",
+      "code": "invalid",
+      "details": {
+        "text": "EPCS ready-to-sign for an RxChange response applies only to a fillable response: `approved` or `approved-with-changes` for a request code other than P and U, or `validated` for request code U",
+        "coding": [
+          {
+            "system": "http://aidbox.app/ePrescription/CodeSystem/error-reason",
+            "code": "epcs-ready-to-sign-not-applicable"
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+</details>
