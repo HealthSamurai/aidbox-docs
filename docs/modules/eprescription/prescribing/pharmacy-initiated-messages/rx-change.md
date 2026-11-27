@@ -394,29 +394,32 @@ specialty:
 
 ### Controlled Prescriptions
 
-For a [controlled prescription](../../epcs/dea-schedules.md), the decision determines whether the prescriber signs the response with EPCS.
-The module signs only a **fillable response**, which authorizes the pharmacy to dispense:
+For a [controlled prescription](../../epcs/dea-schedules.md), the prescriber signs the response with EPCS only when it is a **fillable response**, a response that lets the pharmacy dispense.
 
-* `approved` or `approved-with-changes`, for the request codes the [compatibility table](#setting-a-decision) allows them
+Fillable responses:
+
+* `approved` or `approved-with-changes`, for a request code the [compatibility table](#setting-a-decision) allows
 * `validated` for **U**
 
 To send a fillable response for a controlled prescription:
 
-1. Mark the response ready to sign: send the body of your `respond-to-change` request to `POST /e-prescription/rx/ready-to-sign`.
-2. Sign and send the response: send the same body to `POST /e-prescription/rx/respond-to-change`, with the prescriber's two-factor code in `twoFactorCode`.
+1. Send the body of your `respond-to-change` request to `POST /e-prescription/rx/ready-to-sign` to mark the response ready to sign.
+2. Send the same body to `POST /e-prescription/rx/respond-to-change`, with the prescriber's two-factor code in `twoFactorCode`, to sign and send the response.
 
-Both steps run the checks that [Prescribing Controlled Substances](../../epcs/access-management/README.md#prescribing-controlled-substances) lists.
+Both steps run the access checks that [Prescribing Controlled Substances](../../epcs/access-management/README.md#prescribing-controlled-substances) lists.
 They also check the EPCS requirements of a controlled prescription, for example:
 
 * the medication has a valid DEA schedule and an NDC
 * the prescriber's `PractitionerRole` has a DEA number
 * the prescriber and the pharmacy have the `ControlledSubstance` service level
-* the addresses are complete
+* the patient's and the prescriber's addresses are complete
 
-The module sends a `denied` or `pending` response unsigned, without the acting user checks and the EPCS requirements.
-A `pending` response still requires the `ControlledSubstance` service level of the prescriber and the pharmacy.
+For a `denied` or `pending` response:
 
-For a decision that is not a fillable response, `POST /e-prescription/rx/ready-to-sign` runs the acting user checks and then returns `422` with `epcs-ready-to-sign-not-applicable`.
+* the module sends it unsigned, without the access checks and the EPCS requirements
+* a `pending` response still requires the `ControlledSubstance` service level of the prescriber and the pharmacy
+
+For a decision that is not a fillable response, `POST /e-prescription/rx/ready-to-sign` runs the access checks and then returns `422` with `epcs-ready-to-sign-not-applicable`.
 
 <details>
 
