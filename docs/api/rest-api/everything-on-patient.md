@@ -39,13 +39,13 @@ This can be fixed in two ways:
 * Add `_timeout=<n-seconds>` search parameter;
 * Optimize the request by adding an index.
 
-Aidbox finds everything about the patient with the search parameters listed in the Patient compartment. To see them, read the FHIR core Patient compartment:
+Aidbox finds everything about the patient with the search parameters listed in the Patient compartment that the [`fhir.compartment.patient`](../../reference/all-settings.md#fhir.compartment.patient) setting points to. By default, it's the FHIR core Patient compartment:
 
 ```http
 GET /fhir/CompartmentDefinition?url=http://hl7.org/fhir/CompartmentDefinition/patient
 ```
 
-If you uploaded your own CompartmentDefinition with `code: Patient`, Aidbox uses it instead. See [Compartments API](../../access-control/authorization/scoped-api/compartments-api.md).
+To use your own Patient compartment, upload it with your own `url` and set `fhir.compartment.patient` to that URL. Aidbox doesn't pick an uploaded CompartmentDefinition by `code`. See [Compartments API](../../access-control/authorization/scoped-api/compartments-api.md#defining-compartments-fhir-r4).
 
 For example, we suspect, that $everything operation is slow because we have a lot of Observations. The internal search for Observations that refer Patient is:
 

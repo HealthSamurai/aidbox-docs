@@ -248,6 +248,116 @@ Sets the maximum (inclusive) isolation level for transactions. Can be overridden
 
 <details><summary>Details</summary><table data-header-hidden="true"><thead><tr><th width="200"></th><th></th></tr></thead><tbody><tr><td>ID</td><td><code>fhir.transaction-max-isolation-level</code></td></tr><tr><td>Type</td><td>Enum</td></tr><tr><td>Values</td><td><code>none</code><br /><code>read-committed</code><br /><code>repeatable-read</code><br /><code>serializable</code></td></tr><tr><td>Default value</td><td><code>none</code></td></tr><tr><td>Environment variable</td><td><code>BOX_FHIR_TRANSACTION_MAX_ISOLATION_LEVEL</code></td></tr><tr><td>Deprecated environment variables</td><td><code>BOX_FEATURES_FHIR_TRANSACTION_MAX__ISOLATION__LEVEL</code></td></tr><tr><td>Sensitive</td><td><code>false</code> — value will be visible in plaintext in Admin UI</td></tr><tr><td>Set via</td><td>Admin UI → Settings<br />Environment variables</td></tr><tr><td>Hot reload</td><td><code>false</code> — setting requires system restart</td></tr></tbody></table></details>
 
+#### Patient compartment<a href="#fhir.compartment.patient" id="fhir.compartment.patient"></a>
+
+```yaml
+BOX_FHIR_COMPARTMENT_PATIENT: "http://hl7.org/fhir/CompartmentDefinition/patient"
+```
+
+Canonical URL of the CompartmentDefinition (code `Patient`) used wherever
+Aidbox needs the `Patient` compartment, such as `Patient/[id]/$everything` and
+`Patient/[id]/[type]` compartment search.
+
+Use `url|version` to pin a version. If the URL does not resolve, or resolves
+to a CompartmentDefinition with another code, Aidbox logs a warning and
+`$everything` and compartment search answer 500.
+
+Also used by audit (patient references in AuditEvent), `$purge`, bulk export,
+SQL on FHIR patient filters and SMART Health Cards. If the URL does not resolve,
+audit events get no patient references, `$purge` answers 500, bulk export
+fails, SQL on FHIR patient-filtered views return no rows and SMART Health Cards
+contain no resources.
+
+SMART patient-level scopes use `security.smart.patient-compartment` instead.
+
+<details><summary>Details</summary><table data-header-hidden="true"><thead><tr><th width="200"></th><th></th></tr></thead><tbody><tr><td>ID</td><td><code>fhir.compartment.patient</code></td></tr><tr><td>Type</td><td>String</td></tr><tr><td>Default value</td><td><code>http://hl7.org/fhir/CompartmentDefinition/patient</code></td></tr><tr><td>Environment variable</td><td><code>BOX_FHIR_COMPARTMENT_PATIENT</code></td></tr><tr><td>Available from</td><td><code>2611</code></td></tr><tr><td>Sensitive</td><td><code>false</code> — value will be visible in plaintext in Admin UI</td></tr><tr><td>Set via</td><td>Admin UI → Settings<br />Environment variables</td></tr><tr><td>Hot reload</td><td><code>true</code> — setting can be changed at runtime</td></tr></tbody></table></details>
+
+#### Encounter compartment<a href="#fhir.compartment.encounter" id="fhir.compartment.encounter"></a>
+
+```yaml
+BOX_FHIR_COMPARTMENT_ENCOUNTER: "http://hl7.org/fhir/CompartmentDefinition/encounter"
+```
+
+Canonical URL of the CompartmentDefinition (code `Encounter`) used wherever
+Aidbox needs the `Encounter` compartment, such as `Encounter/[id]/$everything` and
+`Encounter/[id]/[type]` compartment search.
+
+Use `url|version` to pin a version. If the URL does not resolve, or resolves
+to a CompartmentDefinition with another code, Aidbox logs a warning and
+`$everything` and compartment search answer 500.
+
+<details><summary>Details</summary><table data-header-hidden="true"><thead><tr><th width="200"></th><th></th></tr></thead><tbody><tr><td>ID</td><td><code>fhir.compartment.encounter</code></td></tr><tr><td>Type</td><td>String</td></tr><tr><td>Default value</td><td><code>http://hl7.org/fhir/CompartmentDefinition/encounter</code></td></tr><tr><td>Environment variable</td><td><code>BOX_FHIR_COMPARTMENT_ENCOUNTER</code></td></tr><tr><td>Available from</td><td><code>2611</code></td></tr><tr><td>Sensitive</td><td><code>false</code> — value will be visible in plaintext in Admin UI</td></tr><tr><td>Set via</td><td>Admin UI → Settings<br />Environment variables</td></tr><tr><td>Hot reload</td><td><code>true</code> — setting can be changed at runtime</td></tr></tbody></table></details>
+
+#### RelatedPerson compartment<a href="#fhir.compartment.related-person" id="fhir.compartment.related-person"></a>
+
+```yaml
+BOX_FHIR_COMPARTMENT_RELATED_PERSON: "http://hl7.org/fhir/CompartmentDefinition/relatedPerson"
+```
+
+Canonical URL of the CompartmentDefinition (code `RelatedPerson`) used wherever
+Aidbox needs the `RelatedPerson` compartment, such as `RelatedPerson/[id]/$everything` and
+`RelatedPerson/[id]/[type]` compartment search.
+
+Use `url|version` to pin a version. If the URL does not resolve, or resolves
+to a CompartmentDefinition with another code, Aidbox logs a warning and
+`$everything` and compartment search answer 500.
+
+<details><summary>Details</summary><table data-header-hidden="true"><thead><tr><th width="200"></th><th></th></tr></thead><tbody><tr><td>ID</td><td><code>fhir.compartment.related-person</code></td></tr><tr><td>Type</td><td>String</td></tr><tr><td>Default value</td><td><code>http://hl7.org/fhir/CompartmentDefinition/relatedPerson</code></td></tr><tr><td>Environment variable</td><td><code>BOX_FHIR_COMPARTMENT_RELATED_PERSON</code></td></tr><tr><td>Available from</td><td><code>2611</code></td></tr><tr><td>Sensitive</td><td><code>false</code> — value will be visible in plaintext in Admin UI</td></tr><tr><td>Set via</td><td>Admin UI → Settings<br />Environment variables</td></tr><tr><td>Hot reload</td><td><code>true</code> — setting can be changed at runtime</td></tr></tbody></table></details>
+
+#### Practitioner compartment<a href="#fhir.compartment.practitioner" id="fhir.compartment.practitioner"></a>
+
+```yaml
+BOX_FHIR_COMPARTMENT_PRACTITIONER: "http://hl7.org/fhir/CompartmentDefinition/practitioner"
+```
+
+Canonical URL of the CompartmentDefinition (code `Practitioner`) used wherever
+Aidbox needs the `Practitioner` compartment, such as `Practitioner/[id]/$everything` and
+`Practitioner/[id]/[type]` compartment search.
+
+Use `url|version` to pin a version. If the URL does not resolve, or resolves
+to a CompartmentDefinition with another code, Aidbox logs a warning and
+`$everything` and compartment search answer 500.
+
+<details><summary>Details</summary><table data-header-hidden="true"><thead><tr><th width="200"></th><th></th></tr></thead><tbody><tr><td>ID</td><td><code>fhir.compartment.practitioner</code></td></tr><tr><td>Type</td><td>String</td></tr><tr><td>Default value</td><td><code>http://hl7.org/fhir/CompartmentDefinition/practitioner</code></td></tr><tr><td>Environment variable</td><td><code>BOX_FHIR_COMPARTMENT_PRACTITIONER</code></td></tr><tr><td>Available from</td><td><code>2611</code></td></tr><tr><td>Sensitive</td><td><code>false</code> — value will be visible in plaintext in Admin UI</td></tr><tr><td>Set via</td><td>Admin UI → Settings<br />Environment variables</td></tr><tr><td>Hot reload</td><td><code>true</code> — setting can be changed at runtime</td></tr></tbody></table></details>
+
+#### Device compartment<a href="#fhir.compartment.device" id="fhir.compartment.device"></a>
+
+```yaml
+BOX_FHIR_COMPARTMENT_DEVICE: "http://hl7.org/fhir/CompartmentDefinition/device"
+```
+
+Canonical URL of the CompartmentDefinition (code `Device`) used wherever
+Aidbox needs the `Device` compartment, such as `Device/[id]/$everything` and
+`Device/[id]/[type]` compartment search.
+
+Use `url|version` to pin a version. If the URL does not resolve, or resolves
+to a CompartmentDefinition with another code, Aidbox logs a warning and
+`$everything` and compartment search answer 500.
+
+<details><summary>Details</summary><table data-header-hidden="true"><thead><tr><th width="200"></th><th></th></tr></thead><tbody><tr><td>ID</td><td><code>fhir.compartment.device</code></td></tr><tr><td>Type</td><td>String</td></tr><tr><td>Default value</td><td><code>http://hl7.org/fhir/CompartmentDefinition/device</code></td></tr><tr><td>Environment variable</td><td><code>BOX_FHIR_COMPARTMENT_DEVICE</code></td></tr><tr><td>Available from</td><td><code>2611</code></td></tr><tr><td>Sensitive</td><td><code>false</code> — value will be visible in plaintext in Admin UI</td></tr><tr><td>Set via</td><td>Admin UI → Settings<br />Environment variables</td></tr><tr><td>Hot reload</td><td><code>true</code> — setting can be changed at runtime</td></tr></tbody></table></details>
+
+#### Group compartment<a href="#fhir.compartment.group" id="fhir.compartment.group"></a>
+
+```yaml
+BOX_FHIR_COMPARTMENT_GROUP: "http://hl7.org/fhir/CompartmentDefinition/group"
+```
+
+Canonical URL of the CompartmentDefinition (code `Group`) used wherever
+Aidbox needs the `Group` compartment, such as `Group/[id]/$everything` and
+`Group/[id]/[type]` compartment search.
+
+Use `url|version` to pin a version. If the URL does not resolve, or resolves
+to a CompartmentDefinition with another code, Aidbox logs a warning and
+`$everything` and compartment search answer 500.
+
+The default is the FHIR R6 core Group compartment. FHIR R3, R4, R4B and R5
+have no Group compartment: there, while the setting is not set, Group has no
+compartment and `Group/[id]/$everything` returns only the Group, without a warning.
+Setting it explicitly, even to the default URL, makes a URL that does not resolve
+an error as described above.
+
+<details><summary>Details</summary><table data-header-hidden="true"><thead><tr><th width="200"></th><th></th></tr></thead><tbody><tr><td>ID</td><td><code>fhir.compartment.group</code></td></tr><tr><td>Type</td><td>String</td></tr><tr><td>Default value</td><td><code>http://hl7.org/fhir/CompartmentDefinition/group</code></td></tr><tr><td>Environment variable</td><td><code>BOX_FHIR_COMPARTMENT_GROUP</code></td></tr><tr><td>Available from</td><td><code>2611</code></td></tr><tr><td>Sensitive</td><td><code>false</code> — value will be visible in plaintext in Admin UI</td></tr><tr><td>Set via</td><td>Admin UI → Settings<br />Environment variables</td></tr><tr><td>Hot reload</td><td><code>true</code> — setting can be changed at runtime</td></tr></tbody></table></details>
+
 #### Enable Aidbox format API<a href="#fhir.aidbox-format-api.enabled" id="fhir.aidbox-format-api.enabled"></a>
 
 ```yaml

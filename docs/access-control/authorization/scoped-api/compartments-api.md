@@ -13,26 +13,48 @@ Each resource may belong to one or more compartments. A compartment is a logical
 
 Read more about compartments in the FHIR [documentation](https://www.hl7.org/fhir/compartmentdefinition.html). All examples in this tutorial are executable in Aidbox REST console.
 
-Aidbox uses the compartments from the FHIR core package of your FHIR version: Patient, Encounter, RelatedPerson, Practitioner, and Device (R6 adds Group).
+{% hint style="info" %}
+This functionality is available starting from version 2611.
+{% endhint %}
+
+Aidbox reads each compartment from a setting that holds the canonical URL (`url` or `url|version`) of a CompartmentDefinition. By default, each setting points at the FHIR core compartment:
+
+| Compartment | Setting | Environment variable | Default |
+|---|---|---|---|
+| Patient | [`fhir.compartment.patient`](../../../reference/all-settings.md#fhir.compartment.patient) | `BOX_FHIR_COMPARTMENT_PATIENT` | `http://hl7.org/fhir/CompartmentDefinition/patient` |
+| Encounter | [`fhir.compartment.encounter`](../../../reference/all-settings.md#fhir.compartment.encounter) | `BOX_FHIR_COMPARTMENT_ENCOUNTER` | `http://hl7.org/fhir/CompartmentDefinition/encounter` |
+| RelatedPerson | [`fhir.compartment.related-person`](../../../reference/all-settings.md#fhir.compartment.related-person) | `BOX_FHIR_COMPARTMENT_RELATED_PERSON` | `http://hl7.org/fhir/CompartmentDefinition/relatedPerson` |
+| Practitioner | [`fhir.compartment.practitioner`](../../../reference/all-settings.md#fhir.compartment.practitioner) | `BOX_FHIR_COMPARTMENT_PRACTITIONER` | `http://hl7.org/fhir/CompartmentDefinition/practitioner` |
+| Device | [`fhir.compartment.device`](../../../reference/all-settings.md#fhir.compartment.device) | `BOX_FHIR_COMPARTMENT_DEVICE` | `http://hl7.org/fhir/CompartmentDefinition/device` |
+| Group | [`fhir.compartment.group`](../../../reference/all-settings.md#fhir.compartment.group) | `BOX_FHIR_COMPARTMENT_GROUP` | `http://hl7.org/fhir/CompartmentDefinition/group` |
+
+The FHIR core packages of R3, R4, R4B, R5, and R6 use the same URLs. Only R6 has a Group compartment: on earlier versions, while `fhir.compartment.group` is not set, Group has no compartment and `Group/[id]/$everything` returns only the Group.
+
+Besides `$everything` and compartment search, audit (patient references in AuditEvent), `$purge`, bulk export, SQL on FHIR patient filters, and SMART Health Cards read `fhir.compartment.patient`. SMART scopes use a [separate setting](../smart-on-fhir/smart-scopes-for-limiting-access.md#smart-patient-compartment).
 
 ## Defining Compartments (FHIR R4)
 
-To change a compartment, upload your own CompartmentDefinition with the same `code`. Visit FHIR [documentation](https://www.hl7.org/fhir/compartmentdefinition-examples.html) for official CompartmentDefinition examples or use the following REST console snippets to create the resources.
+To change a compartment:
 
-{% hint style="info" %}
-Aidbox picks the `CompartmentDefinition` by `code`: an uploaded one replaces the FHIR core one. Two uploaded compartments with the same `code` cause `500 Too many candidates of CompartmentDefinition`. SMART scopes use a [separate setting](../smart-on-fhir/smart-scopes-for-limiting-access.md#smart-patient-compartment).
+1. Upload your own CompartmentDefinition with your own `url` and the `code` of the compartment, for example `code: Patient`. Visit FHIR [documentation](https://www.hl7.org/fhir/compartmentdefinition-examples.html) for official CompartmentDefinition examples or use the REST console snippets below.
+2. Set the compartment's setting to that URL in Admin UI → Settings or with the environment variable, for example `BOX_FHIR_COMPARTMENT_PATIENT=http://example.org/fhir/CompartmentDefinition/my-patient`.
+
+{% hint style="warning" %}
+Aidbox doesn't pick a CompartmentDefinition by `code`. An uploaded compartment takes effect only after you set the setting to its URL. Give it a URL of your own: with the FHIR core URL, Aidbox keeps using the core compartment.
+
+If the URL doesn't resolve, or resolves to a CompartmentDefinition with another `code`, Aidbox logs a warning at startup and on first use, and `$everything` and compartment search answer `500`.
 {% endhint %}
 
 {% tabs %}
 {% tab title="General Structure" %}
 ```yaml
-PUT /fhir/CompartmentDefinition/Patient
+PUT /fhir/CompartmentDefinition/my-patient
 
 resourceType: CompartmentDefinition
-id: Patient
-url: http://hl7.org/fhir/CompartmentDefinition/patient
+id: my-patient
+url: http://example.org/fhir/CompartmentDefinition/my-patient
 experimental: true
-name: Base FHIR compartment definition for Patient
+name: My Patient compartment
 status: draft
 publisher: FHIR Project Team
 version: 4.0.1
@@ -50,13 +72,13 @@ resource: ...
 
 {% tab title="Patient" %}
 ```yaml
-PUT /fhir/CompartmentDefinition/Patient
+PUT /fhir/CompartmentDefinition/my-patient
 
 resourceType: CompartmentDefinition
-id: Patient
-url: http://hl7.org/fhir/CompartmentDefinition/patient
+id: my-patient
+url: http://example.org/fhir/CompartmentDefinition/my-patient
 experimental: true
-name: Base FHIR compartment definition for Patient
+name: My Patient compartment
 status: draft
 publisher: FHIR Project Team
 version: 4.0.1
@@ -285,13 +307,13 @@ resource:
 
 {% tab title="Encounter" %}
 ```yaml
-PUT /fhir/CompartmentDefinition/Encounter
+PUT /fhir/CompartmentDefinition/my-encounter
 
 resourceType: CompartmentDefinition
-id: Encounter
-url: http://hl7.org/fhir/CompartmentDefinition/encounter
+id: my-encounter
+url: http://example.org/fhir/CompartmentDefinition/my-encounter
 experimental: true
-name: Base FHIR compartment definition for Encounter
+name: My Encounter compartment
 status: draft
 publisher: FHIR Project Team
 version: 4.0.1
@@ -478,7 +500,7 @@ resource:
 {% endtab %}
 {% endtabs %}
 
-Although FHIR specification states that compartment definitions can only be defined by HL7 International, this restriction does not apply to Aidbox. You can define any compartments in your box so long as they are valid.
+Although FHIR specification states that compartment definitions can only be defined by HL7 International, this restriction does not apply to Aidbox: you can replace any of the compartments above with your own. Aidbox has no setting for other compartment codes, such as `Organization`, and ignores compartments with them.
 
 ## Compartment Search
 
