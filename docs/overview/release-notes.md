@@ -12,6 +12,8 @@ description: >-
 
 * **[Organization-scoped batch validation](../modules/profiling-and-validation/batch-resource-validation.md#organization-scoped-runs)**: with OrgBAC enabled, `POST /Organization/<org-id>/fhir/<type>/$batch-validate` validates the resources of the organization and its nested organizations. A run resolves references as the organization's API does, and the organization that started it or a root client can read and cancel it.
 
+* **[Databricks Lakebase with an Azure managed identity](../deployment-and-maintenance/deploy-aidbox/run-aidbox-on-managed-postgresql.md#use-an-azure-managed-identity)**: on Azure Databricks, set `BOX_DB_DATABRICKS_IDENTITY=azure-managed-identity` and Aidbox gets Lakebase credentials as an Azure managed identity, such as an AKS workload identity, instead of a service principal with an OAuth secret. `BOX_DB_RO_REPLICA_DATABRICKS_IDENTITY` does the same for the read-only replica.
+
 * **[Compartment settings](../access-control/authorization/scoped-api/compartments-api.md)**: the `fhir.compartment.*` settings (`patient`, `encounter`, `related-person`, `practitioner`, `device`, `group`) select each compartment by canonical URL (`url` or `url|version`). The default is the FHIR core compartment. Aidbox logs a warning at startup and on first use when a setting doesn't resolve or points at a CompartmentDefinition with another `code`, and `$everything` and compartment search answer `500` instead of returning only the focal resource.
 
 **Bug fixes and improvements**
