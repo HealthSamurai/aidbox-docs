@@ -18,6 +18,7 @@ description: >-
 
 **Bug fixes and improvements**
 
+* Fixed `GET /fhir/metadata` in [FHIR compliant mode](../reference/all-settings.md#fhir.compliant-mode) listing no `supportedProfile` or `profile` for any resource type, so the profiles of installed IGs such as US Core were missing from the [CapabilityStatement](../api/rest-api/other/capability-statement.md). Aidbox now lists every StructureDefinition of the type in `supportedProfile` and sets `profile` to the base one. The regression appeared in 2603.
 * Fixed startup and audited writes failing with `Too many candidates of CompartmentDefinition for code: Patient` when the FHIR Artifact Registry held two rows for the core Patient compartment, for example after the core package was installed twice. `Device/[id]/$everything` no longer fails the same way because of the core `CompartmentDefinition/example`, which also has `code: Device`.
 * Fixed PATCH of resources stored in the [FHIR Artifact Registry](../artifact-registry/artifact-registry-overview.md) failing with `500 Resource violates unique constraint`. This affected CodeSystem, ValueSet, and ConceptMap with the `hybrid` or `local` terminology engine, and Library, ViewDefinition, SearchParameter, StructureDefinition, and the other Artifact Registry resources with any engine. The fix covers JSON Patch, FHIRPath Patch, Merge Patch, and PATCH entries in transaction and batch bundles. Before 2605, the same PATCH returned `404` (resource not found).
 
