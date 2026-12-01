@@ -263,6 +263,10 @@ curl -fsS http://localhost:8080/health
 
 Aidbox fetches a token for the service principal, caches it for 45 minutes and rotates pool connections before the token expires.
 
+{% hint style="info" %}
+On Azure Databricks, Aidbox can connect as an Azure managed identity, such as an AKS workload identity, instead of a service principal secret. See [Use an Azure managed identity](../../deployment-and-maintenance/deploy-aidbox/run-aidbox-on-managed-postgresql.md#use-an-azure-managed-identity).
+{% endhint %}
+
 With the default `BOX_DB_POOL_MINIMUM_IDLE=0`, the pool closes every connection after an idle period, and the first request afterwards waits while Aidbox reconnects and reloads its caches. Set [`BOX_DB_POOL_MINIMUM_IDLE`](../../reference/all-settings.md#db.pool.minimum-idle) above zero to keep connections open.
 
 {% hint style="info" %}
