@@ -40,7 +40,7 @@ To change a compartment:
 2. Set the compartment's setting to that URL in Admin UI → Settings or with the environment variable, for example `BOX_FHIR_COMPARTMENT_PATIENT=http://example.org/fhir/CompartmentDefinition/my-patient`.
 
 {% hint style="warning" %}
-Aidbox doesn't pick a CompartmentDefinition by `code`. An uploaded compartment takes effect only after you set the setting to its URL. Give it a URL of your own: with the FHIR core URL, Aidbox keeps using the core compartment.
+An uploaded CompartmentDefinition takes effect only when its setting points to its URL. Use a URL of your own: if you reuse a FHIR core URL, such as `http://hl7.org/fhir/CompartmentDefinition/patient`, the setting still resolves to the core compartment.
 
 If the URL doesn't resolve, or resolves to a CompartmentDefinition with another `code`, Aidbox logs a warning at startup and on first use, and `$everything` and compartment search answer `500`.
 {% endhint %}
