@@ -12,12 +12,16 @@ description: >-
 
 * **[Organization-scoped batch validation](../modules/profiling-and-validation/batch-resource-validation.md#organization-scoped-runs)**: with OrgBAC enabled, `POST /Organization/<org-id>/fhir/<type>/$batch-validate` validates the resources of the organization and its nested organizations. A run resolves references as the organization's API does, and the organization that started it or a root client can read and cancel it.
 
+* **[Compartment settings](../access-control/authorization/scoped-api/compartments-api.md)**: the `fhir.compartment.*` settings (`patient`, `encounter`, `related-person`, `practitioner`, `device`, `group`) select each compartment by canonical URL (`url` or `url|version`). The default is the FHIR core compartment. Aidbox logs a warning at startup and on first use when a setting doesn't resolve or points at a CompartmentDefinition with another `code`, and `$everything` and compartment search answer `500` instead of returning only the focal resource.
+
 **Bug fixes and improvements**
 
+* Fixed startup and audited writes failing with `Too many candidates of CompartmentDefinition for code: Patient` when the FHIR Artifact Registry held two rows for the core Patient compartment, for example after the core package was installed twice. `Device/[id]/$everything` no longer fails the same way because of the core `CompartmentDefinition/example`, which also has `code: Device`.
 * Fixed PATCH of resources stored in the [FHIR Artifact Registry](../artifact-registry/artifact-registry-overview.md) failing with `500 Resource violates unique constraint`. This affected CodeSystem, ValueSet, and ConceptMap with the `hybrid` or `local` terminology engine, and Library, ViewDefinition, SearchParameter, StructureDefinition, and the other Artifact Registry resources with any engine. The fix covers JSON Patch, FHIRPath Patch, Merge Patch, and PATCH entries in transaction and batch bundles. Before 2605, the same PATCH returned `404` (resource not found).
 
 **Changes and deprecations**
 
+* Aidbox no longer picks a CompartmentDefinition by `code`. On upgrade, a box with an uploaded `code: Patient`, `Encounter`, `RelatedPerson`, `Practitioner`, or `Device` compartment goes back to the FHIR core one for `$everything`, compartment search, audit, `$purge`, bulk export, SQL on FHIR, and SMART Health Cards, without an error. To keep your compartment, set its [`fhir.compartment.*`](../access-control/authorization/scoped-api/compartments-api.md) setting to its URL. If it reuses the FHIR core URL, such as `http://hl7.org/fhir/CompartmentDefinition/patient`, give it a URL of your own first. Aidbox ignores compartments with other codes, such as `Organization`.
 * Removed the legacy `AidboxJob` scheduler: existing jobs no longer run, and `AidboxJob/<id>/$run` and `$stop` return `404`. `AidboxJob` and `AidboxJobStatus` moved to `io.health-samurai.legacy` and keep CRUD and search.
 
 ## October 2026 _`latest, 2610`_
