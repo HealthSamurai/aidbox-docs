@@ -45,6 +45,10 @@ Aidbox doesn't pick a CompartmentDefinition by `code`. An uploaded compartment t
 If the URL doesn't resolve, or resolves to a CompartmentDefinition with another `code`, Aidbox logs a warning at startup and on first use, and `$everything` and compartment search answer `500`.
 {% endhint %}
 
+{% hint style="info" %}
+Before 2611, Aidbox picked a CompartmentDefinition by `code`: an uploaded one with `code: Patient` replaced the FHIR core one, and two with the same `code` caused `500 Too many candidates of CompartmentDefinition`. Compartments with other codes, such as `Organization`, worked too.
+{% endhint %}
+
 {% tabs %}
 {% tab title="General Structure" %}
 ```yaml
