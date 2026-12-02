@@ -2068,6 +2068,16 @@ OAuth scope for the Databricks token request.
 
 <details><summary>Details</summary><table data-header-hidden="true"><thead><tr><th width="200"></th><th></th></tr></thead><tbody><tr><td>ID</td><td><code>db.databricks-scope</code></td></tr><tr><td>Type</td><td>String</td></tr><tr><td>Default value</td><td><code>all-apis</code></td></tr><tr><td>Environment variable</td><td><code>BOX_DB_DATABRICKS_SCOPE</code></td></tr><tr><td>Available from</td><td><code>2603</code></td></tr><tr><td>Sensitive</td><td><code>false</code> — value will be visible in plaintext in Admin UI</td></tr><tr><td>Set via</td><td>Environment variables</td></tr><tr><td>Hot reload</td><td><code>false</code> — setting requires system restart</td></tr></tbody></table></details>
 
+#### Databricks identity<a href="#db.databricks-identity" id="db.databricks-identity"></a>
+
+```yaml
+BOX_DB_DATABRICKS_IDENTITY: "client-secret"
+```
+
+Identity Aidbox uses to call the Databricks API for Lakebase credentials. 'client-secret' — Databricks service principal OAuth client ID and secret. 'azure-managed-identity' — Microsoft Entra ID token from the Azure environment (AKS workload identity, managed identity; AZURE_CLIENT_ID selects a user-assigned identity); client ID and secret are not used.
+
+<details><summary>Details</summary><table data-header-hidden="true"><thead><tr><th width="200"></th><th></th></tr></thead><tbody><tr><td>ID</td><td><code>db.databricks-identity</code></td></tr><tr><td>Type</td><td>String</td></tr><tr><td>Default value</td><td><code>client-secret</code></td></tr><tr><td>Environment variable</td><td><code>BOX_DB_DATABRICKS_IDENTITY</code></td></tr><tr><td>Available from</td><td><code>2611</code></td></tr><tr><td>Sensitive</td><td><code>false</code> — value will be visible in plaintext in Admin UI</td></tr><tr><td>Set via</td><td>Environment variables</td></tr><tr><td>Hot reload</td><td><code>false</code> — setting requires system restart</td></tr></tbody></table></details>
+
 #### Databricks Autoscaling endpoint<a href="#db.databricks-autoscale-endpoint" id="db.databricks-autoscale-endpoint"></a>
 
 ```yaml
@@ -2413,6 +2423,16 @@ BOX_DB_RO_REPLICA_DATABRICKS_SCOPE: "all-apis"
 OAuth scope for the read-only replica token request.
 
 <details><summary>Details</summary><table data-header-hidden="true"><thead><tr><th width="200"></th><th></th></tr></thead><tbody><tr><td>ID</td><td><code>db.ro-replica.databricks-scope</code></td></tr><tr><td>Type</td><td>String</td></tr><tr><td>Default value</td><td><code>all-apis</code></td></tr><tr><td>Environment variable</td><td><code>BOX_DB_RO_REPLICA_DATABRICKS_SCOPE</code></td></tr><tr><td>Available from</td><td><code>2603</code></td></tr><tr><td>Sensitive</td><td><code>false</code> — value will be visible in plaintext in Admin UI</td></tr><tr><td>Set via</td><td>Environment variables</td></tr><tr><td>Hot reload</td><td><code>false</code> — setting requires system restart</td></tr></tbody></table></details>
+
+#### RO replica Databricks identity<a href="#db.ro-replica.databricks-identity" id="db.ro-replica.databricks-identity"></a>
+
+```yaml
+BOX_DB_RO_REPLICA_DATABRICKS_IDENTITY: "client-secret"
+```
+
+Identity for the read-only replica Lakebase credentials: 'client-secret' or 'azure-managed-identity'.
+
+<details><summary>Details</summary><table data-header-hidden="true"><thead><tr><th width="200"></th><th></th></tr></thead><tbody><tr><td>ID</td><td><code>db.ro-replica.databricks-identity</code></td></tr><tr><td>Type</td><td>String</td></tr><tr><td>Default value</td><td><code>client-secret</code></td></tr><tr><td>Environment variable</td><td><code>BOX_DB_RO_REPLICA_DATABRICKS_IDENTITY</code></td></tr><tr><td>Available from</td><td><code>2611</code></td></tr><tr><td>Sensitive</td><td><code>false</code> — value will be visible in plaintext in Admin UI</td></tr><tr><td>Set via</td><td>Environment variables</td></tr><tr><td>Hot reload</td><td><code>false</code> — setting requires system restart</td></tr></tbody></table></details>
 
 #### RO replica Databricks Autoscaling endpoint<a href="#db.ro-replica.databricks-autoscale-endpoint" id="db.ro-replica.databricks-autoscale-endpoint"></a>
 
