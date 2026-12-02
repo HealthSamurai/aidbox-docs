@@ -157,12 +157,14 @@ If you want more control over CapabilityStatement, please contact us in the comm
 
 ### Notes
 
-#### rest\[].resource\[].profile
+#### rest\[].resource\[].profile and supportedProfile
 
-The profile property is set when zen profiling is enabled and the following conditions are met:
+With [FHIR compliant mode](../../../reference/all-settings.md#fhir.compliant-mode) on (`BOX_FHIR_COMPLIANT_MODE=true`), Aidbox fills both properties for every resource type from the StructureDefinitions in the [FHIR Artifact Registry](../../../artifact-registry/artifact-registry-overview.md):
 
-* the corresponding resource is defined in zen profile
-* there is exactly one zen schema tagged with `base-profile` for the corresponding resource
+* `profile`: the base StructureDefinition of the type, such as `http://hl7.org/fhir/StructureDefinition/Patient`
+* `supportedProfile`: every StructureDefinition of the type, from installed packages and the ones you created, such as `http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient` after you install US Core
+
+A package you install or a profile you create appears in the next `GET /fhir/metadata` response. With compliant mode off, the CapabilityStatement lists no profiles.
 
 ## Aidbox native metadata
 
