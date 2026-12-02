@@ -16,6 +16,8 @@ description: >-
 
 * **[Compartment settings](../access-control/authorization/scoped-api/compartments-api.md)**: the `fhir.compartment.*` settings (`patient`, `encounter`, `related-person`, `practitioner`, `device`, `group`) select each compartment by canonical URL (`url` or `url|version`). The default is the FHIR core compartment. Aidbox logs a warning at startup and on first use when a setting doesn't resolve or points at a CompartmentDefinition with another `code`, and `$everything` and compartment search answer `500` instead of returning only the focal resource.
 
+* **[PKCE for external identity providers](../access-control/authentication/sso-with-external-identity-provider.md)**: "Sign in with …" through an external IdentityProvider now always uses the PKCE flow (`S256`). Aidbox keeps the `state` and the code verifier in an encrypted, short-lived cookie and rejects a callback whose `state` doesn't match.
+
 **Bug fixes and improvements**
 
 * Fixed `GET /fhir/metadata` in [FHIR compliant mode](../reference/all-settings.md#fhir.compliant-mode) listing no `supportedProfile` or `profile` for any resource type, so the profiles of installed IGs such as US Core were missing from the [CapabilityStatement](../api/rest-api/other/capability-statement.md). Aidbox now lists every StructureDefinition of the type in `supportedProfile` and sets `profile` to the base one. The regression appeared in 2603.
@@ -24,6 +26,7 @@ description: >-
 
 **Changes and deprecations**
 
+* **BREAKING:** sign-in through an external identity provider requires Aidbox to be served over HTTPS. The OAuth transaction cookie is `Secure`, so browsers don't send it back over plain HTTP, and the callback fails with `400 OAuth transaction cookie is missing or invalid`.
 * Aidbox no longer picks a CompartmentDefinition by `code`. On upgrade, a box with an uploaded `code: Patient`, `Encounter`, `RelatedPerson`, `Practitioner`, or `Device` compartment goes back to the FHIR core one for `$everything`, compartment search, audit, `$purge`, bulk export, SQL on FHIR, and SMART Health Cards, without an error. To keep your compartment, set its [`fhir.compartment.*`](../access-control/authorization/scoped-api/compartments-api.md) setting to its URL. If it reuses the FHIR core URL, such as `http://hl7.org/fhir/CompartmentDefinition/patient`, give it a URL of your own first. Aidbox ignores compartments with other codes, such as `Organization`.
 * Removed the legacy `AidboxJob` scheduler: existing jobs no longer run, and `AidboxJob/<id>/$run` and `$stop` return `404`. `AidboxJob` and `AidboxJobStatus` moved to `io.health-samurai.legacy` and keep CRUD and search.
 
