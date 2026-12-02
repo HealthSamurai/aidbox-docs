@@ -166,10 +166,6 @@ With [FHIR compliant mode](../../../reference/all-settings.md#fhir.compliant-mod
 
 A package you install or a profile you create appears in the next `GET /fhir/metadata` response. With compliant mode off, the CapabilityStatement lists no profiles.
 
-{% hint style="warning" %}
-Before 2611, `supportedProfile` and `profile` were missing for every resource type, including the profiles of installed IGs.
-{% endhint %}
-
 ## Aidbox native metadata
 
 To get metadata in the internal Aidbox format, use [`/$metadata?_format=yaml`](http://localhost:7777/$metadata?\_format=yaml)
