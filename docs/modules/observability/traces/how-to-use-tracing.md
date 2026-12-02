@@ -29,6 +29,8 @@ setting [observability.otel.traces-url](../../../reference/all-settings.md#obser
 
 You can use the [traceparent](https://www.w3.org/TR/trace-context/#traceparent-header) header to pass the `trace-id`. You will see the `trace-id` in the traces and you can use it to correlate traces from multiple sources.
 
+Without `traceparent`, Aidbox takes the `trace-id` from the `x-request-id` header, and without either header it generates one. The log records of the request carry the same `trace-id` and the id of their span. See [Correlate logs with traces](../logs/how-to-guides/opentelemetry-logs.md#correlate-logs-with-traces).
+
 ## How to check the OTEL collector receives traces
 
 ### Set up `debug` exporter and `traces` pipeline in the OTEL collector configuration:
