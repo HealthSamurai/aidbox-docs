@@ -26,7 +26,7 @@ description: >-
 
 **Changes and deprecations**
 
-* **BREAKING:** sign-in through an external identity provider requires Aidbox to be served over HTTPS. The OAuth transaction cookie is `Secure`, so browsers don't send it back over plain HTTP, and the callback fails with `400 OAuth transaction cookie is missing or invalid`.
+* **BREAKING:** sign-in through an external identity provider requires Aidbox to be served over HTTPS (`http://localhost` still works for local development). The OAuth transaction cookie is `Secure`, so browsers don't send it back over plain HTTP, and the callback fails with `400 OAuth transaction cookie is missing or invalid`.
 * Aidbox no longer picks a CompartmentDefinition by `code`. On upgrade, a box with an uploaded `code: Patient`, `Encounter`, `RelatedPerson`, `Practitioner`, or `Device` compartment goes back to the FHIR core one for `$everything`, compartment search, audit, `$purge`, bulk export, SQL on FHIR, and SMART Health Cards, without an error. To keep your compartment, set its [`fhir.compartment.*`](../access-control/authorization/scoped-api/compartments-api.md) setting to its URL. If it reuses the FHIR core URL, such as `http://hl7.org/fhir/CompartmentDefinition/patient`, give it a URL of your own first. Aidbox ignores compartments with other codes, such as `Organization`.
 * Removed the legacy `AidboxJob` scheduler: existing jobs no longer run, and `AidboxJob/<id>/$run` and `$stop` return `404`. `AidboxJob` and `AidboxJobStatus` moved to `io.health-samurai.legacy` and keep CRUD and search.
 
