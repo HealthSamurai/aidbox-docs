@@ -342,6 +342,7 @@
   * [Query data from flat views](modules/sql-on-fhir/query-data-from-flat-views.md)
   * [$run operation](modules/sql-on-fhir/operation-run.md)
   * [$sqlquery-run operation](modules/sql-on-fhir/operation-sqlquery-run.md)
+  * [$evaluate-measure operation](modules/sql-on-fhir/operation-evaluate-measure.md)
   * [$materialize operation](modules/sql-on-fhir/operation-materialize.md)
   * [AidboxMaterialization](modules/sql-on-fhir/aidbox-materialization.md)
   * [$viewdefinition-export operation](modules/sql-on-fhir/operation-viewdefinition-export.md)

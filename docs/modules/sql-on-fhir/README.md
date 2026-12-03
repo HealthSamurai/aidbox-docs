@@ -28,6 +28,12 @@ Bundle a SQL query, its ViewDefinition dependencies, and parameters into a SQLQu
 
 See [$sqlquery-run operation](./operation-sqlquery-run.md).
 
+## Evaluate measures
+
+Point the populations of a Measure at boolean columns of a SQLQuery Library, and the `$evaluate-measure` operation counts them into a MeasureReport for a period.
+
+See [$evaluate-measure operation](./operation-evaluate-measure.md).
+
 ## Persist views as database objects
 
 Declare an AidboxMaterialization for a ViewDefinition, SQLView or SQLQuery to build it as a PostgreSQL view or materialized view. Dependents then read the object, and one `$materialize` call rebuilds everything standing on what changed.
