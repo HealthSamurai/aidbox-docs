@@ -101,19 +101,25 @@ GET /fhir/AuditEvent?type=urn:app:aidbox:e-prescriptions%7Cepcs-sign&date=ge2026
 ## Prescription Events
 
 * `epcs-create`: the module creates a controlled prescription from a prescriber's answer to a renewal or change request.
+  Always a success.
 * `epcs-alter`: the module updates a prescription that is controlled before or after the update.
+  Always a success.
 * `epcs-ready-to-sign`: the prescriber marks the prescription ready to sign.
 * `epcs-sign`: the prescriber signs the prescription.
-* `epcs-cancel`: a cancellation of the prescription reaches the step in the `cancellationStep` detail: `delivered`, `approved`, `denied`, or `replaced` (a delivered replacement prescription cancelled this one).
+* `epcs-cancel`: a cancellation of the prescription reaches the step in the `cancellationStep` detail:
+  * `delivered`, `approved`, or `replaced` (a delivered replacement prescription cancelled this one): a success
+  * `denied`: a failure
 
 ## Transmission Events
 
 * `epcs-transmission-attempt`: the module starts a call to Surescripts, a retry included.
+  Always a success.
 * `epcs-transmission`: the call to Surescripts ends.
 * `epcs-callback`: Surescripts reports the result of an earlier message.
-* `epcs-timeout`: the scheduler finds one of these:
-  * a sent message got no final answer in time
-  * an incoming renewal or change request expired before the prescriber answered it
+  The outcome follows the reported result.
+* `epcs-timeout`: always a failure, recorded by the scheduler when:
+  * a sent message gets no final answer in time
+  * an incoming renewal or change request expires before the prescriber answers it
 
 These details of the `MedicationRequest` entity describe the message:
 
@@ -154,7 +160,7 @@ These details of the `MedicationRequest` entity describe the message:
 * `epcs-access-change-request-approval`: a user [approves an access-change request](access-management/access-change-requests.md#approve-an-access-change-request), and the module grants or revokes the permission.
 * `epcs-access-change-request-cancellation`: a user [cancels an access-change request](access-management/access-change-requests.md#cancel-an-access-change-request).
 * `epcs-access-immediate-revocation`: the module completes an [immediate revocation](access-management/access-change-requests.md#immediate-revocation).
-  The module records a refused immediate revocation as a failed `epcs-access-change-request-creation`.
+  Always a success: the module records a refused immediate revocation as a failed `epcs-access-change-request-creation`.
 
 The `requestor: false` agents carry their part in `role[].coding[].code`:
 
