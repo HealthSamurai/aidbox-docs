@@ -1,3 +1,7 @@
+---
+description: 'Reference of the Prometheus metrics Aidbox exposes: Postgres activity and storage, JVM memory and threads, HTTP requests and the Hikari connection pool.'
+---
+
 # Prometheus Metrics
 
 ## Postgres 

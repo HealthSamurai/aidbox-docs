@@ -1,3 +1,7 @@
+---
+description: 'Reference of the OpenTelemetry metrics Aidbox exports: Postgres, JVM, HTTP and Hikari connection pool, with update frequency, unit and type of each one.'
+---
+
 # OpenTelemetry Metrics
 
  ## Postgres 

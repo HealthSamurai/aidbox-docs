@@ -1,4 +1,5 @@
 ---
+title: Upload IG terminology to an external server
 description: Populate external FHIR terminology servers with IG content using UploadFIG utility for ValueSets and CodeSystems.
 ---
 
