@@ -1,4 +1,5 @@
 ---
+title: Azure AD SSO with certificate authentication
 description: >-
   This guide shows how to set-up Azure AD identity provider in Aidbox with
   asymmetric authentication
