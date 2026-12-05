@@ -1,4 +1,5 @@
 ---
+title: Local filesystem as artifact registry
 description: >-
   In this tutorial, you will learn how to configure Aidbox to use local filesystem as artifact registry for initialization process.
 ---
