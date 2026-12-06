@@ -8,7 +8,7 @@ A CodeSystem resource defines a set of codes and their meanings within a specifi
 
 CodeSystems serve multiple purposes: they declare the existence of terminology systems, describe their key properties, and optionally define the actual concepts and codes within the system. This flexibility allows FHIR to work with both massive external terminologies like SNOMED CT and simple custom code sets defined for specific implementations.
 
-See also: [FHIR CodeSystem Specification](https://www.hl7.org/fhir/codesystem.html)
+See also: [FHIR CodeSystem Specification](https://www.hl7.org/fhir/codesystem.html). Large external CodeSystems (SNOMED CT, LOINC, RxNorm, ICD-10) can be served by a standalone FHIR terminology server such as [Termbox](https://www.health-samurai.io/termbox).
 
 ### Examples
 
