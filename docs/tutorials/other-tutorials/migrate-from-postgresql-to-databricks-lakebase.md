@@ -1,4 +1,5 @@
 ---
+title: "Migrate an Existing PostgreSQL App to Lakebase"
 description: Move an existing Aidbox database from self-hosted PostgreSQL to Databricks Lakebase with pg_dump and pg_restore, and switch Aidbox to Databricks OAuth authentication.
 ---
 
