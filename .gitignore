@@ -7,3 +7,7 @@ node_modules/
 # local agent instructions
 AGENTS.local.md
 CLAUDE.local.md
+
+# python bytecode (skill scripts)
+__pycache__/
+*.pyc
