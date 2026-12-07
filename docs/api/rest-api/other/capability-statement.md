@@ -46,7 +46,7 @@ GET <server-domain>/fhir/metadata
 | -------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | mode                       | string  | `full`, `normative`, or `terminology`. See [Mode](#mode).                                                                         |
 | \_format                   | string  | `json`, `yaml`, or `edn`. In [FHIR compliant mode](../../../reference/all-settings.md#fhir.compliant-mode), the CapabilityStatement is always JSON. |
-| include-custom-resources   | boolean | In FHIR compliant mode, `true` adds custom resources to `rest.resource`. Without it, Aidbox lists core FHIR resource types there.  |
+| include-custom-resources   | boolean | In FHIR compliant mode, `true` adds every resource type that has storage to `rest.resource`, including custom resources and Aidbox resources such as `Client` and `Role`. Without it, Aidbox lists core FHIR resource types there. |
 
 {% tabs %}
 {% tab title="200 " %}
@@ -57,7 +57,7 @@ title: '[a]idbox'
 kind: instance
 software:
   name: Aidbox
-  version: '2611'
+  version: '2611.0'
 implementation:
   description: Aidbox FHIR Server
 format: [json, yaml, edn]
@@ -135,7 +135,7 @@ If you want more control over CapabilityStatement, please contact us in the comm
 `software` names the product that runs the server, and FHIR clients use `software.name` to identify it:
 
 * `software.name`: `Aidbox`.
-* `software.version`: the running Aidbox version, the same value as `about.version` in [`GET /health`](health-check.md). A release reports its version, such as `2611`. Other builds report the channel and the commit, such as `edge:f303edfec6`.
+* `software.version`: the running Aidbox version, the same value as `about.version` in [`GET /health`](health-check.md). A release reports its version, such as `2611.0`. Other builds report the channel and the commit, such as `edge:f303edfec6`.
 
 `implementation.description` describes the installation: `Aidbox FHIR Server`.
 
@@ -166,7 +166,7 @@ status: active
 kind: capability
 software:
   name: Aidbox
-  version: '2611'
+  version: '2611.0'
 expansion:
   paging: true
   ...
@@ -181,7 +181,7 @@ With [FHIR compliant mode](../../../reference/all-settings.md#fhir.compliant-mod
 * `profile`: the base StructureDefinition of the type, such as `http://hl7.org/fhir/StructureDefinition/Patient`
 * `supportedProfile`: every StructureDefinition of the type, from installed packages and the ones you created, such as `http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient` after you install US Core
 
-A package you install or a profile you create appears in the next `GET /fhir/metadata` response. With compliant mode off, the CapabilityStatement lists no profiles.
+A package you install or a profile you create appears in the next `GET /fhir/metadata` response. With compliant mode off, `GET /fhir/metadata` lists no profiles. The [organization-scoped](../../../access-control/authorization/scoped-api/organization-based-hierarchical-access-control/README.md) `GET /Organization/<org-id>/fhir/metadata` lists them in both modes.
 
 ## Aidbox native metadata
 
