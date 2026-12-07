@@ -48,6 +48,8 @@ GET <server-domain>/fhir/metadata
 | \_format                   | string  | `json`, `yaml`, or `edn`. In [FHIR compliant mode](../../../reference/all-settings.md#fhir.compliant-mode), the CapabilityStatement is always JSON. |
 | include-custom-resources   | boolean | In FHIR compliant mode, `true` adds every resource type that has storage to `rest.resource`, including custom resources and Aidbox resources such as `Client` and `Role`. Without it, Aidbox lists core FHIR resource types there. |
 
+The example shows the response with FHIR compliant mode off.
+
 {% tabs %}
 {% tab title="200 " %}
 ```yaml
@@ -147,7 +149,7 @@ The `mode` parameter selects the response:
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `full` or no `mode`    | A [CapabilityStatement](https://hl7.org/fhir/R4/capabilitystatement.html) with the resource types and interactions Aidbox supports.                                                                                                                                        |
 | `normative`            | Aidbox ignores this value and returns the full CapabilityStatement.                                                                                                                                                                                                       |
-| `terminology`          | A [TerminologyCapabilities](https://hl7.org/fhir/R4/terminologycapabilities.html) resource that describes the terminology operations, when [`fhir.terminology.engine`](../../../reference/all-settings.md#fhir.terminology.engine) is `hybrid` or `local`. With the `legacy` engine, Aidbox returns the CapabilityStatement. |
+| `terminology`          | A [TerminologyCapabilities](https://hl7.org/fhir/R4/terminologycapabilities.html) resource that describes the terminology operations, when [`fhir.terminology.engine`](../../../reference/all-settings.md#fhir.terminology.engine) is `hybrid` or `local`. With the `legacy` engine, the default, Aidbox returns the CapabilityStatement. |
 
 The FHIR specification [allows](https://hl7.org/fhir/R4/http.html#capabilities) a server to ignore `mode` and return a CapabilityStatement. Aidbox ignores `mode` on the [organization-scoped](../../../access-control/authorization/scoped-api/organization-based-hierarchical-access-control/README.md) route `GET /Organization/<org-id>/fhir/metadata`.
 
