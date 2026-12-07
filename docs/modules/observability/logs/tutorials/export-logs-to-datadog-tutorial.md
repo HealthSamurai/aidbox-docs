@@ -1,4 +1,5 @@
 ---
+title: "Export Aidbox Logs to Datadog in 3 Steps"
 description: >-
   This section is a step-by-step guide for working with your Aidbox logs with
   Datadog.

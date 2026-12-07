@@ -1,4 +1,5 @@
 ---
+title: "NewRx: Send an NCPDP e-Prescription from Aidbox"
 description: Send new electronic prescriptions using NewRx NCPDP SCRIPT message to Surescripts network.
 ---
 
