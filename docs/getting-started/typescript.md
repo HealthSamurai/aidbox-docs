@@ -1,4 +1,5 @@
 ---
+title: "TypeScript Tutorial"
 description: Follow these steps to create a TypeScript project with Aidbox
 ---
 
