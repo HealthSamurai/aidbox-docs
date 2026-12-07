@@ -120,6 +120,8 @@ SMART v1 `read` equals `rs`, `write` equals `cud`, and `*` equals `cruds`.
 
 Update, patch, and delete don't need `r`. Aidbox loads the current version for PATCH and for the `If-Match` check under the `u` or `d` grant.
 
+Other operations, except [transaction and batch bundles](#scopes-in-transaction-bundles), are denied unless they declare the scopes that grant access to them. See [OAuth Operation Scopes](../../../reference/oauth-operation-scopes.md#scopes-for-custom-operations) for custom operations.
+
 Denied request based on allowed scopes:
 
 ```http
