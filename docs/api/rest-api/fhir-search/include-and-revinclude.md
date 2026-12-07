@@ -21,7 +21,7 @@ GET /fhir/MedicationRequest?patient=123&_include=MedicationRequest:practitioner
 ### Syntax
 
 ```
- _include(:reverse|:iterate|:logical)=source-type:search-param:(:target-type)
+_include(:iterate|:logical)=source-type:search-param(:target-type)
 ```
 
 Here `search-param` is a name of the search parameter with the type reference defined for `source-type`.
@@ -50,7 +50,7 @@ GET /fhir/MedicationRequest?_id=123&_revinclude=Provenance:target
 ### Syntax
 
 ```
-_revinclude(:reverse|:iterate|:logical)=source-type:search-param(:target-type)
+_revinclude(:iterate|:logical)=source-type:search-param(:target-type)
 ```
 
 Interpretation: include all `source-type` resources, which refer `target-type` resources by `search-param` in the result set.
@@ -62,17 +62,46 @@ This allows retrieving resources that are multiple hops away in the reference ch
 
 Example:
 
-```
- GET /fhir/Observation?code=http://snomed.info/sct|3738000&_include=Observation:patient&_include:iterate=Patient:link
+```http
+GET /fhir/Observation?code=http://snomed.info/sct|3738000&_include=Observation:patient&_include:iterate=Patient:link
 ```
 
 would match any observations with the SNOMED code `3738000` (Viral hepatitis (disorder)). The results would include resources from following the search reference `Observation.patient`, which are `Patient` resources linked via `Observation.subject`. Additionally, the server would iterate through the included patient records and follow the `Patient.link` references, including linked `Patient` or `RelatedPerson` resources.
 
-Also, you can use `_include:iterate` to recursively follow references. `Observation.has-member` is a reference to a group of possible observations. Suppose, `org-1` is a part of `org-2`, `org-2` is a part of `org-3`. This request will return `org-1`, `org-2` and `org-3`:
+A parameter with `:iterate` can also follow the same reference over and over. Suppose `org-1` is part of `org-2`, and `org-2` is part of `org-3`. This request follows `partOf` up the hierarchy and returns `org-1`, `org-2` and `org-3`:
 
 ```http
-GET /fhir/Organization?_id=org-1&_revinclude:iterate=Organization:partof
+GET /fhir/Organization?_id=org-1&_include:iterate=Organization:partof
 ```
+
+`_revinclude:iterate` walks the same hierarchy down. This request starts from `org-3` and returns `org-3`, `org-2` and `org-1`:
+
+```http
+GET /fhir/Organization?_id=org-3&_revinclude:iterate=Organization:partof
+```
+
+### Multiple :iterate parameters
+
+In [conformant mode](../../../reference/all-settings.md#fhir.search.include.conformant), Aidbox evaluates (rev)includes in two steps:
+
+1. Aidbox applies every `_include` and `_revinclude` without `:iterate` to the matched resources only. These parameters never apply to included resources.
+2. Aidbox applies all parameters with `:iterate` together, as one round, to the matched and included resources. Within a round, each parameter also sees what the previous parameters of that round added. Aidbox repeats rounds until a round adds no new resources or the round count reaches [`fhir.search.include.iterate-max`](../../../reference/all-settings.md#fhir.search.include.iterate-max) (10 by default).
+
+The order of the parameters in the query does not change the set of returned resources. It can change the order of entries in the Bundle and the number of rounds Aidbox needs. Raise `iterate-max` if a reference chain is longer than the limit.
+
+Consider a group Task whose item Tasks point to it through `partOf`. Each item Task has a `focus` on a ServiceRequest, and a Consent references one ServiceRequest through `provision.data`:
+
+```http
+GET /fhir/Task?code=urn:repro:task-kind|order-group
+  &_revinclude=Task:part-of
+  &_include:iterate=Task:focus
+  &_revinclude:iterate=Consent:data:ServiceRequest
+  &_include:iterate=Consent:patient
+```
+
+Aidbox returns the group Task, both item Tasks, both ServiceRequests, the Consent and the Patient. Any order of these four parameters gives the same result.
+
+Without `:iterate`, the same chain stops early. For example, `_include=Task:focus` applies to the group Task only. The group Task has no `focus`, so the response contains no ServiceRequests and no Consent.
 
 ## (rev)include and \_elements
 
