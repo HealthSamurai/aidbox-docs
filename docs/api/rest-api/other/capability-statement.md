@@ -46,7 +46,7 @@ GET <server-domain>/fhir/metadata
 | -------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | mode                       | string  | `full`, `normative`, or `terminology`. See [Mode](#mode).                                                                         |
 | \_format                   | string  | `json`, `yaml`, or `edn`. In [FHIR compliant mode](../../../reference/all-settings.md#fhir.compliant-mode), the CapabilityStatement is always JSON. |
-| include-custom-resources   | boolean | In FHIR compliant mode, `true` adds every resource type that has storage to `rest.resource`, including custom resources and Aidbox resources such as `Client` and `Role`. Without it, Aidbox lists core FHIR resource types there. |
+| include-custom-resources   | boolean | In FHIR compliant mode, `true` adds every resource type that has storage to `rest.resource`, including custom resources and Aidbox resources such as `Client` and `Role`. Without it, Aidbox lists core FHIR resource types there. Compliant mode never lists `CodeSystem`, `ConceptMap` or `Attribute`. |
 
 The example shows the response with FHIR compliant mode off.
 
