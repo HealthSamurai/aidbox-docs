@@ -35,12 +35,14 @@ Object with the following structure:
 Returns input params object with following attributes added:
 
 * `status` <mark style="color:orange;">`in-progress`</mark>, <mark style="color:orange;">`finished`</mark>, <mark style="color:orange;">`failed`</mark>
-* `count` overall number of imported resources
+* `count` number of resources Aidbox created or updated, when the import is `finished`. Resources identical to the stored version don't count.
+* `errors` number of errors, when the import is `failed`
 * `time` import execution time
 * `input` the import status of each specific input
-  * `status` <mark style="color:orange;">`loaded`</mark>, <mark style="color:orange;">`validated`</mark>, <mark style="color:orange;">`failed`</mark>
-  * `count` number of loaded resources
-  * `errors` number of validation errors
+  * `status` <mark style="color:orange;">`in-progress`</mark>, <mark style="color:orange;">`loaded`</mark>, <mark style="color:orange;">`error`</mark>
+  * `count` number of non-blank lines read from the input, including lines with errors
+  * `errors` number of lines that failed parsing or validation
+  * `error` why Aidbox couldn't read the input, for example `URL not found <url>`
   * `time` input execution time
 {% endtab %}
 
@@ -53,6 +55,18 @@ Returns input params object with following attributes added:
 #### Resource requirements for `aidbox.bulk/import-start`:
 
 <table><thead><tr><th width="321">Operation</th><th width="195">id</th><th>resourceType</th></tr></thead><tbody><tr><td><code>aidbox.bulk/import-start</code></td><td>Required</td><td>Required</td></tr></tbody></table>
+
+#### Input format and errors
+
+Each input is an NDJSON file with one resource per line. A line must hold one JSON object, with nothing but spaces and tabs around it. Aidbox skips blank lines but counts them, so `line_no` in `aidbox.bulk/import-errors` is the line number in the file, starting from 1.
+
+A line fails the import when:
+
+* it isn't one JSON object: invalid JSON, a value such as `null` or an array, or content after the object. Its `import-errors` row has `type` and `id` set to `null` and an `invalid-json` error. The message is the JSON parser's message, `Expected a JSON object`, or `Unexpected content after the JSON object`.
+* the resource fails validation. The error names the `path` of the invalid element.
+* a reference points to a resource that is neither in the import nor in the database. The error message is `Resource not found`.
+
+If any line of any input fails, the import ends `failed`, and Aidbox persists nothing from any input of this call, including inputs without errors. Fix the files and start the import again.
 
 #### Example
 
@@ -150,24 +164,26 @@ result:
 
 ### `aidbox.bulk/import-errors`
 
-Returns latest `aidbox.bulk` import detailed errors list
+Returns the lines of the latest `aidbox.bulk` import, ordered by `input_no` and `line_no`. After a `failed` import, it returns only the lines with errors. After a `finished` import, it returns every imported line with `errors: null`.
 
 {% tabs %}
 {% tab title="Parameters" %}
 Object with the following structure:
 
-* `omit-resources?`  (default: `false`)
+* `omit-resources?` leave out `resource` (default: `false`)
+* `limit` maximum number of lines to return (default: `100`)
+* `offset` number of lines to skip (default: `0`)
 {% endtab %}
 
 {% tab title="Result" %}
 Result is an array of objects with following structure:
 
-* `input_no`
-* `line_no`
-* `type`
-* `id`
-* `resource`
-* `errors`
+* `input_no` index of the input in `input`, starting from 0
+* `line_no` line number in the input file, starting from 1
+* `type` resource type, `null` for a line that isn't a JSON object
+* `id` resource id
+* `resource` resource content
+* `errors` array of errors, `null` for a line without errors
 {% endtab %}
 
 {% tab title="Error" %}
@@ -177,7 +193,19 @@ Result is an array of objects with following structure:
 
 #### Example
 
+The input file of a failed import: line 2 is truncated, line 3 is blank, line 4 has an invalid `birthDate`, and line 5 holds two objects.
+
 {% tabs %}
+{% tab title="Input file" %}
+```text
+{"resourceType":"Patient","id":"pt-1","birthDate":"1990-01-01"}
+{"resourceType": "Patient",
+
+{"resourceType":"Patient","id":"pt-2","birthDate":"1990-13-01"}
+{"resourceType":"Patient","id":"pt-3","birthDate":"1990-01-01"}{"resourceType":"Patient","id":"pt-4","birthDate":"1990-01-01"}
+```
+{% endtab %}
+
 {% tab title="Request" %}
 ```yaml
 POST /rpc
@@ -195,25 +223,30 @@ params:
 ```yaml
 result:
   - input_no: 0
-    line_no: 1
-    type: Patient
-    id: e9adac47-eb98-4fce-b871-512226086c97
+    line_no: 2
+    type: null
+    id: null
     errors:
-      - path:
-          - name
-          - 0
-          - given
-        message: expected array
+      - type: invalid-json
+        message: Unexpected end-of-input within/between Object entries
   - input_no: 0
-    line_no: 20
+    line_no: 4
     type: Patient
-    id: b2d58f0f-4499-4392-ad3a-1c2141c8a6c1
+    id: pt-2
     errors:
-      - path:
-          - address
-          - 0
-          - line
-        message: expected array
+      - path: birthDate
+        type: invalid-type
+        context:
+          message: Month should be in range [1; 12].
+          diagnostics: Month should be in range [1; 12].
+        schema-id: Patient
+  - input_no: 0
+    line_no: 5
+    type: null
+    id: null
+    errors:
+      - type: invalid-json
+        message: Unexpected content after the JSON object
 ```
 {% endcode %}
 {% endtab %}
