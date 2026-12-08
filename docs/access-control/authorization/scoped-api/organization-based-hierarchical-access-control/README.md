@@ -275,6 +275,10 @@ The search API does not support search parameters:
 
 Since 2505, [\_has search parameter](../../../../api/rest-api/fhir-search/chaining.md) is supported.
 
+{% hint style="info" %}
+Every search inside an organization filters by organization, and that filter needs two indexes per resource type. Without them the search scans the whole table, even when its search parameters have indexes. See [Indexes for the OrgBAC filter](../../../../deployment-and-maintenance/indexes/search-parameter-usage-stats.md#indexes-for-the-orgbac-filter).
+{% endhint %}
+
 ### $everything
 
 ```

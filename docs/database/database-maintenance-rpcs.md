@@ -221,4 +221,5 @@ Both return `{result: {pid: <pid>, result: <pg-message>}}`.
 
 * [Aidbox UI — Database](../overview/aidbox-ui/README.md#database) — the page that ties these RPCs together.
 * [Search Parameters Usage Statistics](../deployment-and-maintenance/indexes/search-parameter-usage-stats.md) — `aidbox.index/get-search-param-stats` and related RPCs.
+* [Indexes for the OrgBAC filter](../deployment-and-maintenance/indexes/search-parameter-usage-stats.md#indexes-for-the-orgbac-filter): `aidbox.index/list-orgbac-indexes` and `aidbox.index/drop-orgbac-index`; the table page in Aidbox UI shows them as **OrgBAC indexes**.
 * [SQL endpoints](../api/rest-api/other/sql-endpoints.md) — the `$psql` endpoint for arbitrary SQL.

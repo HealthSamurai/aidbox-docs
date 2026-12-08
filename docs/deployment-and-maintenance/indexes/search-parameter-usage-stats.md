@@ -14,7 +14,7 @@ Available since Aidbox 2605.
 
 ## What is collected
 
-Every successful FHIR search call is bucketed by `(resource_type, search_params)` — what we call a **shape** — and one row is upserted into `aidbox_stat.search_param_stats` per shape. The `search_params` column is a `text[]` of `<sp-name>[:modifier]` keys (sorted, deduplicated), so:
+Aidbox buckets every successful FHIR search call by `(resource_type, search_params)`, which we call a **shape**, and by whether it ran [inside an organization](#searches-inside-an-organization). It upserts one row into `aidbox_stat.search_param_stats` per shape and flag. The `search_params` column is a `text[]` of `<sp-name>[:modifier]` keys (sorted, deduplicated), so:
 
 - `GET /fhir/Patient?name=John&gender=male` → shape `["gender", "name"]`
 - `GET /fhir/Patient?gender:in=…` → shape `["gender:in"]` (a different row from `gender`)
@@ -30,12 +30,19 @@ Each row stores:
 
 | Column | Meaning |
 |---|---|
+| `orgbac` | The searches ran inside an organization, under the OrgBAC filter. See [Searches inside an organization](#searches-inside-an-organization). |
 | `calls` | Number of successful searches that touched this shape. Failures (validation errors, timeouts) are not recorded. |
 | `total_time_ms` | Sum of measured response durations |
 | `min_time_ms` | Fastest observed response for this shape |
 | `max_time_ms` | Slowest observed response for this shape |
 | `mean_time_ms` | Running average, `total_time_ms / calls` |
 | `last_used_at` | `timestamptz` of the most recent matching request |
+
+### Searches inside an organization
+
+With [organization-based access control](../../access-control/authorization/scoped-api/organization-based-hierarchical-access-control/README.md) (OrgBAC) on, a search through an organization's API (`/Organization/<org-id>/fhir/...`) runs an extra filter: it keeps only the resources of the organization, its children, and resources shared with it. Aidbox records these searches with `orgbac: true`, so one shape can have two rows: one for searches inside organizations, one for the rest. Rows recorded before Aidbox 2612 have `orgbac: false`.
+
+The OrgBAC filter needs indexes of its own, see [Indexes for the OrgBAC filter](#indexes-for-the-orgbac-filter).
 
 Recording is non-blocking: each search appends to an in-memory buffer; a background worker UPSERTs the buffer into Postgres every 60 seconds by default, see [Configuration](#configuration). Failed searches (validation errors, query timeouts, errors raised mid-execution) are not counted — only completed responses land in the table. Use `flush-first: true` on a read to force a synchronous drain when you need the latest samples immediately.
 
@@ -80,6 +87,7 @@ Parameter reference.
 | `search-param`       | Exact-match filter. With `by: shape`, matches shapes containing this SP under any modifier; with `by: param`, matches the unnested SP. Optional.                  |
 | `resource-type-like` | Case-insensitive substring filter on `resource_type` (`ILIKE '%q%'`). Used by the UI search box; can be combined with the exact `resource-type` filter. Optional. |
 | `search-param-like`  | Case-insensitive substring filter on the SP key (`ILIKE '%q%'`). Optional.                                                                                        |
+| `orgbac`             | `true` keeps only searches inside an organization, `false` only the rest. A JSON boolean: other values return `422 Invalid params`. Optional; both by default.   |
 | `by`                 | `shape` (default) — one row per `(resource_type, search_params)`                                                                                                  |
 |                      | `param` — one row per `(resource_type, single SP)`, modifiers rolled up.                                                                                          |
 | `order-by`           | `calls` (default)                                                                                                                                                 |
@@ -90,17 +98,19 @@ Parameter reference.
 |                      | `last-used`                                                                                                                                                       |
 |                      | `resource-type`                                                                                                                                                   |
 |                      | `search-param` (the SP key in `by: param`; the `search_params` array in `by: shape`).                                                                             |
+|                      | `orgbac-calls` (`by: param` only).                                                                                                                                |
 | `order-dir`          | `desc` (default) or `asc`. Applies to the `order-by` column; secondary tiebreakers (`resource_type`, then SP) stay ascending.                                     |
 | `limit`              | Max rows. Default 100.                                                                                                                                            |
 | `offset`             | Pagination offset. Default 0.                                                                                                                                     |
 | `flush-first`        | Force a synchronous drain of the in-memory buffer before reading.                                                                                                 |
 
-With `by: shape` (the default), one row per `(resource_type, search_params)`:
+With `by: shape` (the default), one row per `(resource_type, search_params, orgbac)`:
 
 ```yaml
 result:
   - resource_type: Patient
     search_params: [gender, name]
+    orgbac: false
     calls: 423
     total_time_ms: 12480.0
     min_time_ms: 4.2
@@ -109,17 +119,19 @@ result:
     last_used_at: 2026-05-13T12:04:18.227Z
 ```
 
-With `by: param`, one row per `(resource_type, single SP)` — modifiers roll up under the bare SP (`name:contains` adds to `name`'s totals). The result also gets a `has_index` boolean from `pg_indexes`:
+With `by: param`, one row per `(resource_type, single SP)`: modifiers roll up under the bare SP (`name:contains` adds to `name`'s totals), and so do searches inside and outside organizations. `orgbac_calls` is the part of `calls` made inside organizations. The result also gets two booleans from `pg_indexes`: `has_index` for the parameter's own index, and `has_orgbac_index`, true when all [OrgBAC filter indexes](#indexes-for-the-orgbac-filter) of the resource type exist:
 
 ```yaml
 result:
   - resource_type: Patient
     search_param: name
     calls: 781
+    orgbac_calls: 120
     total_time_ms: 19_200.4
     mean_time_ms: 24.6
     last_used_at: 2026-05-13T12:04:18.227Z
     has_index: true
+    has_orgbac_index: false
 ```
 
 ## Counting matching rows: `aidbox.index/count-search-param-stats`
@@ -136,7 +148,7 @@ params:
   search-param-like: name
 ```
 
-Accepts the same scope params as `get-search-param-stats`: `resource-type`, `resource-types`, `search-param`, `resource-type-like`, `search-param-like`, `by`, `flush-first`.
+Accepts the same scope params as `get-search-param-stats`: `resource-type`, `resource-types`, `search-param`, `resource-type-like`, `search-param-like`, `orgbac`, `by`, `flush-first`.
 
 ```yaml
 result:
@@ -154,7 +166,7 @@ POST /rpc
 
 method: aidbox.index/reset-search-param-stats
 params:
-  # All four params are optional. Combinations:
+  # All params are optional. Combinations:
   #
   #   {}                                            -> wipe everything
   #   {resource-type: Patient}                      -> wipe one rt
@@ -162,6 +174,10 @@ params:
   #                                                    (including :contains, :exact, etc)
   #   {resource-type: Patient, search-params: [gender, name]}
   #                                                 -> wipe exactly that one shape
+  #
+  # Add orgbac: true or orgbac: false to any of them to wipe only
+  # the searches inside organizations, or only the rest. It must be
+  # a JSON boolean: other values return 422 Invalid params.
   resource-type: Patient
   search-param: name
 ```
@@ -239,6 +255,75 @@ params:
 
 A successful response is `{result: {dropped: "<index-name>"}}`. The index name must be one of those returned by `aidbox.index/list-search-param-indexes` for the same `(resource-type, search-param)`.
 
+## Indexes for the OrgBAC filter
+
+A search inside an organization adds the OrgBAC filter to its SQL, whatever its search parameters. The filter matches a resource when it belongs to one of the organization's IDs **or** is system-shared. Postgres can serve an `OR` from indexes only when every branch has one, so the filter takes two indexes per resource type:
+
+* a GIN index over the resource's organization IDs;
+* a partial index over system-shared resources.
+
+Without both, every search inside an organization scans the whole table, even when its search parameters have indexes. With both, Postgres combines them with the parameters' indexes.
+
+Each resource type has its own pair. Both follow the resource format set by [`fhir.validation.correct-aidbox-format`](../../reference/all-settings.md#fhir.validation.correct-aidbox-format); if you change that setting, drop and recreate them.
+
+In Aidbox UI, open **Database**, then the resource type's table: the **OrgBAC indexes** section lists both indexes, with **Create** and **Drop** buttons. On the Database page's search parameter stats, the **OrgBAC index** column flags types whose searches inside organizations run without them.
+
+Available since Aidbox 2612.
+
+### Listing them: `aidbox.index/list-orgbac-indexes`
+
+```yaml
+POST /rpc
+
+method: aidbox.index/list-orgbac-indexes
+params:
+  resource-type: Patient     # or resource-types: [Patient, Observation]
+  flush-first: true          # so hit_calls reflects the latest samples
+```
+
+```yaml
+result:
+  - base: Patient
+    name: patient_resource_orgbac_organization
+    definition: >-
+      CREATE INDEX CONCURRENTLY IF NOT EXISTS
+      "patient_resource_orgbac_organization" ON "patient" USING gin
+      ((jsonb_path_query_array(resource, '...')) jsonb_ops)
+    exists: false
+    building: false
+    scans: 0
+    tuples_read: 0
+    tuples_fetched: 0
+    size_bytes: 0
+    hit_calls: 120
+    hit_shapes: 4
+    hit_last_used_at: 2026-12-02T10:31:07.512Z
+  - base: Patient
+    name: patient_resource_orgbac_system_shared
+    definition: >-
+      CREATE INDEX CONCURRENTLY IF NOT EXISTS
+      "patient_resource_orgbac_system_shared" ON "patient" USING btree
+      ((id)) WHERE resource @> '...'
+    # ...same fields
+```
+
+The fields mean the same as in [`list-search-param-indexes`](#listing-indexes-for-a-searchparameter-aidbox.index-list-search-param-indexes), without `subtypes`. The `hit_*` fields count every search on the resource type with `orgbac: true`, since each of them runs the filter. Create an index the same way as a search parameter's: send its `definition` to `POST /$psql` with the `Aidbox-Sql-Autocommit: true` and `Aidbox-Sql-Async: true` headers.
+
+### Dropping one: `aidbox.index/drop-orgbac-index`
+
+Issues `DROP INDEX CONCURRENTLY`. Refuses any index that `list-orgbac-indexes` doesn't list for the resource type.
+
+```yaml
+POST /rpc
+
+method: aidbox.index/drop-orgbac-index
+params:
+  resource-type: Patient
+  index-name: patient_resource_orgbac_organization
+```
+
+Both params are required. A successful response is `{result: {dropped: "<index-name>"}}`. For any other index the response is `422`, with `Refusing to drop …` in `error.message`.
+
 ## Workflow: deciding which indexes to create
 
 {% stepper %}
@@ -248,6 +333,10 @@ A successful response is `{result: {dropped: "<index-name>"}}`. The index name m
 
 {% step %}
 **Find the slowest unindexed parameters.** Call `aidbox.index/get-search-param-stats` with `by: param`, sort by `mean_time_ms` desc, filter to `has_index: false`. The top of the list is the worst offender.
+{% endstep %}
+
+{% step %}
+**With OrgBAC on, check searches inside organizations.** Rows with `orgbac_calls` above zero and `has_orgbac_index: false` belong to resource types whose searches inside organizations scan the whole table. Create their [OrgBAC filter indexes](#indexes-for-the-orgbac-filter) first: no parameter index helps those searches without them.
 {% endstep %}
 
 {% step %}
