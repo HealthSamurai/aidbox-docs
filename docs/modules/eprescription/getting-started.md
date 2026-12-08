@@ -67,6 +67,13 @@ For more information about available configuration options, please go to the [en
 
 The module can function without volume mounts, but we recommend mounting a volume to `/data` to enable directory backup functionality and ensure data persistence.
 
+### Surescripts Callbacks
+
+Surescripts posts its callbacks, such as delivery confirmations and [pharmacy-initiated messages](prescribing/pharmacy-initiated-messages/README.md), to the module's `POST /api/rx` endpoint.
+These requests reach the module without passing through Aidbox.
+
+Configure your network so that only Surescripts can reach `POST /api/rx` on the module.
+
 ## Create an Application
 
 {% hint style="warning" %}
