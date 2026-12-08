@@ -16,6 +16,8 @@ Work in progress: this section lists changes in the `edge` channel and grows unt
 
 **Bug fixes and improvements**
 
+* The [CapabilityStatement](../api/rest-api/other/capability-statement.md#software) now has `software`, with `name: Aidbox` and the running Aidbox version. FHIR clients that identify a server by `software.name` showed Aidbox as an unknown server. The TerminologyCapabilities from `GET /fhir/metadata?mode=terminology` carries the same `software` and passes `$validate`: before, it failed the `tcp-2` and `tcp-4` invariants and had an empty `codeSystem` array.
+
 **Changes and deprecations**
 
 ## November 2026 _`latest, 2611, LTS`_
