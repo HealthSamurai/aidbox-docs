@@ -13,7 +13,7 @@ apply to **RxChange** messages, which follow the same principles but use corresp
 
 ## Receiving requests
 
-When the pharmacy sends an RxRenewalRequest (or RxChangeRequest), the ePrescription module receives the Surescripts message at its [`POST /api/rx` endpoint](../../getting-started.md#surescripts-callbacks) and saves it to Aidbox.
+When a pharmacy sends an RxRenewalRequest (or RxChangeRequest), the ePrescription module receives the request from Surescripts at its [`POST /api/rx` endpoint](../../getting-started.md#surescripts-callbacks) and saves it to Aidbox.
 Resources created:
 
 - **MedicationRequest** reflecting the incoming data
