@@ -227,7 +227,6 @@
   * [Changes API](api/other/changes-api.md)
   * [RPC API](api/other/rpc-api.md)
   * [Sequence API](api/other/sequence-api.md)
-  * [Encryption API](api/other/encryption-api.md)
   * [Batch Upsert](api/other/batch-upsert.md)
 
 ## Access Control
@@ -666,6 +665,7 @@
     * [AidboxDB Environment Variables](deprecated/deprecated/other/aidboxdb-environment-variables.md)
     * [Custom Search](deprecated/deprecated/other/custom-search.md)
     * [SearchQuery](deprecated/deprecated/other/searchquery.md)
+    * [Encryption API](deprecated/deprecated/other/encryption-api.md)
     * [App Development Deprecated Tutorials](deprecated/deprecated/other/app-development-deprecated-tutorials/README.md)
       * [Receive Logs from Your App](deprecated/deprecated/other/app-development-deprecated-tutorials/receive-logs-from-your-app/README.md)
         * [X-Audit Header](deprecated/deprecated/other/app-development-deprecated-tutorials/receive-logs-from-your-app/x-audit-header.md)

@@ -4,6 +4,14 @@ description: Encrypt sensitive data attributes in Aidbox using the encryption AP
 
 # Encryption API
 
+{% hint style="warning" %}
+This page is deprecated. The demo below defines a custom resource with `POST /App` and `entities`. In FHIR Schema mode Aidbox answers that request with `422` and the message `'entities' field is not supported`, so the demo fails at its first step.
+
+Aidbox still encrypts attributes of the type `secret` with the key from `BOX_SECURITY_ENCRYPT_SECRET` (`AIDBOX_ENCRYPT_KEY` is the deprecated name of that variable), and `GET /$decrypt/<resourceType>/<id>` returns them decrypted. Aidbox uses this for its own fields, such as the client secrets in `SDCConfig`.
+
+To encrypt fields of your resources, use [field-level encryption](../../../configuration/storage-and-api-configuration/field-level-encryption.md).
+{% endhint %}
+
 Aidbox can encrypt attributes with the type `secret`.
 
 ### Configure Aidbox

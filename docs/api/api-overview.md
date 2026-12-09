@@ -245,7 +245,7 @@ Beyond the core data management operations, Aidbox provides specialized APIs tha
 
 See also:
 
-* [Encryption API](other/encryption-api.md)
+* [Encryption API](../deprecated/deprecated/other/encryption-api.md)
 * [Sequence API](other/sequence-api.md)
 * [Batch Upsert](other/batch-upsert.md)
 

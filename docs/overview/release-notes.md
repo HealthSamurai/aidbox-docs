@@ -1729,7 +1729,7 @@ Starting from January 2022 we're switching to a new release cycle. We added`:lat
 * New [Mapping module](../modules/integration-toolkit/mappings.md)
 * New [Hl7v2 module](../modules/integration-toolkit/hl7-v2-integration/)
 * New engine for AccessPolicy - matcho
-* New [Encryption API](../api/other/encryption-api.md)
+* New [Encryption API](../deprecated/deprecated/other/encryption-api.md)
 * [X-Audit header](../deprecated/deprecated/other/app-development-deprecated-tutorials/receive-logs-from-your-app/x-audit-header.md) to add custom data to Aidbox logs
 * X-Debug: policy header to trace policy evaluation
 * Support for \_elements for (rev)included resources

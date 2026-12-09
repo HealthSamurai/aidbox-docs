@@ -51,7 +51,7 @@ Set both in every environment. See [Recommended environment variables](recommend
 | ---------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | [`security.auth.keys.private`](../reference/all-settings.md#security.auth.keys.private)  | `BOX_SECURITY_AUTH_KEYS_PRIVATE`  | RSA private key that signs the JWTs Aidbox issues (RS256). Pair it with `BOX_SECURITY_AUTH_KEYS_PUBLIC`. |
 | [`security.auth.keys.secret`](../reference/all-settings.md#security.auth.keys.secret)    | `BOX_SECURITY_AUTH_KEYS_SECRET`   | Shared secret for HS256 JWTs.                                                                           |
-| [`security.encrypt-secret`](../reference/all-settings.md#security.encrypt-secret)        | `BOX_SECURITY_ENCRYPT_SECRET`     | Key for the [Encryption API](../api/other/encryption-api.md) and for resource fields that Aidbox encrypts. |
+| [`security.encrypt-secret`](../reference/all-settings.md#security.encrypt-secret)        | `BOX_SECURITY_ENCRYPT_SECRET`     | Key for the [Encryption API](../deprecated/deprecated/other/encryption-api.md) and for resource fields that Aidbox encrypts. |
 
 ### Email providers
 
@@ -148,7 +148,7 @@ See the [Azure Key Vault](../tutorials/other-tutorials/azure-key-vault-external-
 
 ### Rotating `security.encrypt-secret`
 
-`security.encrypt-secret` is a single symmetric key, so Aidbox can't keep the old and the new key side by side the way [field-level encryption](storage-and-api-configuration/field-level-encryption.md#key-rotation) can. The moment you change the key, every value encrypted with the old one becomes unreadable: Aidbox can no longer decrypt it, and the [Encryption API](../api/other/encryption-api.md) returns an error for ciphertext produced with a different key.
+`security.encrypt-secret` is a single symmetric key, so Aidbox can't keep the old and the new key side by side the way [field-level encryption](storage-and-api-configuration/field-level-encryption.md#key-rotation) can. The moment you change the key, every value encrypted with the old one becomes unreadable: Aidbox can no longer decrypt it, and the [Encryption API](../deprecated/deprecated/other/encryption-api.md) returns an error for ciphertext produced with a different key.
 
 Plan the rotation so you can re-encrypt those values:
 
