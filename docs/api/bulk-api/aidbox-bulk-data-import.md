@@ -58,11 +58,11 @@ Returns input params object with following attributes added:
 
 #### Input format and errors
 
-Each input is an NDJSON file with one resource per line. A line must hold one JSON object, with nothing but spaces and tabs around it. Aidbox skips blank lines but counts them, so `line_no` in `aidbox.bulk/import-errors` is the line number in the file, starting from 1.
+Each input is an NDJSON file with one resource per line. A line must hold one JSON object, with nothing but spaces and tabs around it, and its strings can't contain `\u0000`. Aidbox skips blank lines but counts them, so `line_no` in `aidbox.bulk/import-errors` is the line number in the file, starting from 1.
 
 A line fails the import when:
 
-* it isn't one JSON object: invalid JSON, a value such as `null` or an array, or content after the object. Its `import-errors` row has `type` and `id` set to `null` and an `invalid-json` error. The message is the JSON parser's message, `Expected a JSON object`, or `Unexpected content after the JSON object`.
+* it isn't one JSON object (invalid JSON, a value such as `null` or an array, or content after the object), or a string in it contains `\u0000`, which PostgreSQL can't store. Its `import-errors` row has `type` and `id` set to `null` and an `invalid-json` error. The message is the JSON parser's message, `Expected a JSON object`, `Unexpected content after the JSON object`, or `Strings can't contain \u0000`.
 * the resource fails validation. The error names the `path` of the invalid element.
 * a reference points to a resource that is neither in the import nor in the database. The error message is `Resource not found`.
 

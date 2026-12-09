@@ -23,7 +23,7 @@ It allows loading data from a bunch of `.ndjson.gz` files on an AWS bucket direc
 1. The file must consist of Resources of the same type.
 2. The file name should start with a name of the Resource type, then some postfix is possible, and extension `.ndjson` is required. Files can be placed in subdirectories of any level. Files with the wrong path structure will be **ignored**.
 3. Every resource in `.ndjson` files MUST contain id property.
-4. Each line must hold one JSON object, with nothing but spaces and tabs around it. Aidbox skips blank lines. It also skips any other line, for example one that doesn't parse or has content after the object, and logs a `box.bulk.core/invalid-json-line-skipped` warning with the line number. The `loaded` count of the file's `LoaderFile` doesn't include skipped lines.
+4. Each line must hold one JSON object, with nothing but spaces and tabs around it, and its strings can't contain `\u0000`. Aidbox skips blank lines. It also skips any other line, for example one that doesn't parse or has content after the object, and logs a `box.bulk.core/invalid-json-line-skipped` warning with the line number. The `loaded` count of the file's `LoaderFile` doesn't include skipped lines.
 
 #### Resource requirements for `aidbox.bulk/load-from-bucket`:
 
