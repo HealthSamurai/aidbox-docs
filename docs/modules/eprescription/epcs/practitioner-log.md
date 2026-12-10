@@ -196,6 +196,13 @@ The run of the next day builds the logs that are still missing.
 
 The module sends no alert.
 Set up an alert for a failed run and for a day without a run, because a practitioner still without a log of the previous month seven days after it ended breaks the DEA monthly log requirement.
+
+To find the failed runs, search the jobs by `taskName` and `status`:
+
+```http
+GET /fhir/EPrescriptionSchedulerJob?taskName=generate-monthly-practitioner-logs&status=failed
+```
+
 The [`services_scheduler_tasks_total`](../reference/list-of-metrics.md) metric counts the runs by `taskName` and `status`.
 
 ## Archives
