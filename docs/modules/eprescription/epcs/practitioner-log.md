@@ -214,6 +214,7 @@ The module keeps every archive and never changes one.
 
 The attachment points to the `Binary` that holds the log JSON.
 The `archive-key` identifier of a monthly log has `monthly` in place of `on-demand`.
+When the practitioner was deleted after signing, `subject` names them by an identifier-only reference: `{"type": "Practitioner", "identifier": {"system": "urn:app:aidbox:e-prescriptions:aidbox-resource-id", "value": "pr-12345"}}`.
 
 ```json
 {
