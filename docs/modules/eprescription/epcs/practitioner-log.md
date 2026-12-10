@@ -192,7 +192,7 @@ After the last attempt, the `EPrescriptionSchedulerJob` has `status` `failed` wh
 * the module could not find the practitioners who signed in the month: `statusReason` names the month and the reason
 
 A failed run means that the module could not confirm that every practitioner has a log of the month.
-The run of the next day builds the logs that are still missing.
+Each later run builds the logs that are still missing, until the runs move on to the next month 30 hours after it ends.
 
 The module sends no alert.
 Set up an alert for a failed run and for a day without a run, because a practitioner still without a log of the previous month seven days after it ended breaks the DEA monthly log requirement.
