@@ -36,7 +36,7 @@ The `issueDate` of an entry is its signing date in the reports timezone, and `si
 A change of `REPORTS_TIMEZONE` changes no [archive](#archives):
 
 * A request without `refresh` can return a log that the module built with the earlier timezone. `metadata.timeZone` names that timezone.
-* The logs of the last month under the earlier timezone and the first month under the new one can miss or repeat prescriptions signed near the boundary between the two months.
+* Prescriptions signed near the boundary between two months can be missing from the logs of both months, or be in both: the last month whose monthly logs the module archived before the change, and the month after it.
   Request the earlier of the two months with `refresh=true` to get a log under the new timezone.
 
 ## Access Policy
@@ -226,7 +226,7 @@ When the practitioner was deleted after signing, `subject` names them by an iden
 ```json
 {
   "resourceType": "DocumentReference",
-  "id": "practitioner-log-1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+  "id": "practitioner-log-6f1c2a9e-3d4b-4e8f-9a1b-2c3d4e5f6a7b",
   "status": "current",
   "docStatus": "final",
   "type": {
