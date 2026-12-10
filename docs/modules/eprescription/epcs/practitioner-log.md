@@ -1,11 +1,11 @@
 ---
-description: Retrieve the log of controlled prescriptions a practitioner signed in a period, as JSON or CSV, and deliver the monthly logs of the Aidbox ePrescription module.
+description: Retrieve the log of controlled prescriptions a practitioner signed in a period as JSON or CSV, and the monthly logs the Aidbox ePrescription module builds.
 ---
 
 # Practitioner Log
 
 The **practitioner log** lists the controlled prescriptions one practitioner signed during a period, one entry per prescription.
-The module builds a log when you request one, and builds a [monthly log](#monthly-logs) of each practitioner after every calendar month.
+The module builds a log when you request one, and builds a [monthly log](#monthly-logs) of each practitioner who signed in a calendar month after that month ends.
 
 ```http
 GET /e-prescription/audit/practitioner-log/<Practitioner id>?from=2026-05-01&to=2026-05-31
@@ -36,7 +36,8 @@ The `issueDate` of an entry is its signing date in the reports timezone, and `si
 A change of `REPORTS_TIMEZONE` changes no [archive](#archives):
 
 * A request without `refresh` can return a log that the module built with the earlier timezone. `metadata.timeZone` names that timezone.
-* Prescriptions signed near the boundary between the last month whose monthly logs the module archived before the change and the month after that can be missing from the logs of both months, or be in both.
+* The last month whose monthly logs the module archived before the change and the month after it share a boundary.
+  Prescriptions signed near that boundary can be missing from the logs of both months, or be in both.
   Request the earlier of the two months with `refresh=true` to get a log under the new timezone.
 
 ## Access Policy
@@ -159,12 +160,13 @@ A monthly log:
 
 * covers the first to the last day of the month
 * has `generationMode` `monthly`
-* exists once for each practitioner and month, also when several instances of the module run, and after a change of `REPORTS_TIMEZONE`
+* exists once for each practitioner and month, even when several instances of the module run or `REPORTS_TIMEZONE` changes
 
-The module builds the monthly log also when the archive holds a log of that month from a request.
-It builds no monthly log for a practitioner who signed no controlled prescription in the month, and none for months that ended before the latest one.
+When an on-demand log of the month is already archived, the module still builds and archives the monthly log, so the month has both.
+Each run builds only the logs of the latest month that ended at least 30 hours ago, so a month that the runs miss gets no monthly logs.
 
-The module's scheduler builds the monthly logs in a run that starts every day at 02:00 (UTC in the module's Docker image), so keep `DISABLE_SCHEDULER` at `false`.
+The module's scheduler starts a run every day at 02:00 (UTC in the module's Docker image).
+Keep `DISABLE_SCHEDULER` at `false`, or the module builds no monthly logs.
 
 ### Deliver the Monthly Logs
 
@@ -172,11 +174,10 @@ To deliver each practitioner's log of the previous month:
 
 1. Wait at least 30 hours after the month ended in the reports timezone.
 2. Request the month's first and last day with `refresh=true`.
-3. Deliver the returned log to the practitioner, whatever its `generationMode`, without waiting for the practitioner to ask, no later than seven calendar days after the month ended.
+3. Deliver the returned log to the practitioner no later than seven calendar days after the month ended, whatever its `generationMode`.
+   Do not wait for the practitioner to ask for it.
 
 A request without `refresh` can return a log that the module archived before the month ended. Such a log can miss the month's last signings.
-
-If you request the month before the module builds the monthly log, the module archives the log of your request and then the monthly log, so the month can have both.
 
 ### Monitor the Monthly Logs
 
@@ -191,11 +192,11 @@ After the last attempt, the `EPrescriptionSchedulerJob` has `status` `failed` wh
 * a practitioner still has no monthly log of the month: `statusReason` names the month and each such practitioner
 * the module could not find the practitioners who signed in the month: `statusReason` names the month and the reason
 
-A failed run means that the module could not confirm that every practitioner has a log of the month.
-Each later run builds the logs that are still missing, until the runs move on to the next month 30 hours after it ends.
+Each later run builds the logs that are still missing, until 30 hours after the next month ends, when the runs move on to that month.
 
 The module sends no alert.
-Set up an alert for a failed run and for a day without a run, because a practitioner still without a log of the previous month seven days after it ended breaks the DEA monthly log requirement.
+Set up an alert for a failed run and for a day without a run.
+The DEA requires that each practitioner receives their log of a month no later than seven days after the month ends.
 
 To find the failed runs, search the jobs by `taskName` and `status`:
 
@@ -207,7 +208,7 @@ The [`services_scheduler_tasks_total`](../reference/list-of-metrics.md) metric c
 
 ## Archives
 
-A request returns the log from the newest archive of the practitioner and period, monthly or on-demand, in JSON or CSV.
+A request without `refresh` returns the log from the newest archive of the practitioner and period, monthly or on-demand, in JSON or CSV.
 `generationMode` in JSON and the `X-Practitioner-Log-Generation-Mode` header in CSV say which kind it is.
 A request for the first and the last day of a month returns the [monthly log](#monthly-logs), unless a newer on-demand log of that month is archived.
 
