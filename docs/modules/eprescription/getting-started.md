@@ -67,6 +67,11 @@ For more information about available configuration options, please go to the [en
 
 The module can function without volume mounts, but we recommend mounting a volume to `/data` to enable directory backup functionality and ensure data persistence.
 
+### Surescripts Callbacks
+
+Surescripts posts its callbacks to the module's `POST /api/rx` endpoint.
+Make that endpoint reachable from Surescripts and from no one else.
+
 ## Create an Application
 
 {% hint style="warning" %}
