@@ -161,7 +161,7 @@ A monthly log:
 * has `generationMode` `monthly`
 * exists once for each practitioner and month, also when several instances of the module run, and after a change of `REPORTS_TIMEZONE`
 
-The module builds the monthly log also when a log of that month from a request is already archived.
+The module builds the monthly log also when the archive holds a log of that month from a request.
 It builds no monthly log for a practitioner who signed no controlled prescription in the month, and none for months that ended before the latest one.
 
 The module's scheduler builds the monthly logs in a run that starts every day at 02:00 (UTC in the module's Docker image), so keep `DISABLE_SCHEDULER` at `false`.
@@ -174,9 +174,9 @@ To deliver each practitioner's log of the previous month:
 2. Request the month's first and last day with `refresh=true`.
 3. Deliver the returned log to the practitioner, whatever its `generationMode`, without waiting for the practitioner to ask, no later than seven calendar days after the month ended.
 
-A request without `refresh` can return a log that the module archived before the month ended, which can miss the month's last signings.
+A request without `refresh` can return a log that the module archived before the month ended. Such a log can miss the month's last signings.
 
-If you request the month before the module builds the monthly log, the module archives the log of your request and later the monthly log, so the month can have both.
+If you request the month before the module builds the monthly log, the module archives the log of your request and then the monthly log, so the month can have both.
 
 ### Monitor the Monthly Logs
 
