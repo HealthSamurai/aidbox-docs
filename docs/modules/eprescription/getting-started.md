@@ -69,8 +69,7 @@ The module can function without volume mounts, but we recommend mounting a volum
 
 ### Surescripts Callbacks
 
-Surescripts posts its callbacks to the module's `POST /api/rx` endpoint directly, not through Aidbox.
-The callbacks include Verify and Error messages about sent prescriptions, and [pharmacy-initiated messages](prescribing/pharmacy-initiated-messages/README.md).
+Surescripts posts its callbacks to the module's `POST /api/rx` endpoint.
 Make that endpoint reachable from Surescripts and from no one else.
 
 ## Create an Application
