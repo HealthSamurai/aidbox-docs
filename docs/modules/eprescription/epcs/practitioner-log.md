@@ -1,10 +1,11 @@
 ---
-description: Retrieve the log of controlled prescriptions a practitioner signed in a period, as JSON or CSV, in the Aidbox ePrescription module.
+description: Retrieve the log of controlled prescriptions a practitioner signed in a period, as JSON or CSV, and deliver the monthly logs of the Aidbox ePrescription module.
 ---
 
 # Practitioner Log
 
 The **practitioner log** lists the controlled prescriptions one practitioner signed during a period, one entry per prescription.
+The module builds a log when you request one, and builds a [monthly log](#monthly-logs) of each practitioner after every calendar month.
 
 ```http
 GET /e-prescription/audit/practitioner-log/<Practitioner id>?from=2026-05-01&to=2026-05-31
@@ -12,11 +13,31 @@ GET /e-prescription/audit/practitioner-log/<Practitioner id>?from=2026-05-01&to=
 
 Query parameters:
 
-* `from` and `to` (required): the first and the last day of the period, as ISO dates.
+* `from` and `to` (required): the first and the last day of the period, as ISO dates in the [reports timezone](#reports-timezone).
 * `format=csv`: returns the log as CSV instead of JSON.
 * `refresh=true`: builds the log again (see [Refresh](#refresh)).
 
-The module places a prescription in the period by its signing date in UTC, so a prescription written in April and signed in May belongs to May.
+The module places a prescription in the period by its signing time, so a prescription written in April and signed in May belongs to May.
+
+## Reports Timezone
+
+The **reports timezone** is the timezone whose calendar days define the period of a log and the `issueDate` of its entries.
+`REPORTS_TIMEZONE` sets it as an IANA zone id, such as `America/New_York`. The default is `UTC`.
+The module does not start when the value is not an IANA zone id.
+
+Set `REPORTS_TIMEZONE` to the timezone that governs your monthly compliance reporting before the module builds its first [monthly log](#monthly-logs).
+
+A period starts at the start of `from` and ends at the end of `to` in the reports timezone, with its daylight saving changes applied.
+The `issueDate` of an entry is its signing date in the reports timezone, and `signedAt` stays a UTC instant.
+`metadata.timeZone` names the timezone the module built the log with.
+
+### Change the Reports Timezone
+
+A change of `REPORTS_TIMEZONE` changes no [archive](#archives):
+
+* A request without `refresh` can return a log that the module built with the earlier timezone. `metadata.timeZone` names that timezone.
+* The logs of the last month under the earlier timezone and the first month under the new one can miss or repeat prescriptions signed near the boundary between the two months.
+  Request the earlier of the two months with `refresh=true` to get a log under the new timezone.
 
 ## Access Policy
 
@@ -54,6 +75,7 @@ Without `format`, `200 OK` returns the log as JSON.
     "period": { "from": "2026-05-01", "to": "2026-05-31" },
     "reportKind": "practitioner-log",
     "generationMode": "on-demand",
+    "timeZone": "UTC",
     "auditEvents": { "count": 4, "fingerprint": "3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b" },
     "snapshotDataFingerprint": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
   },
@@ -93,8 +115,10 @@ Without `format`, `200 OK` returns the log as JSON.
 </details>
 
 `metadata` says when the module built the log and for which practitioner and period.
+`generationMode` is `monthly` for a [monthly log](#monthly-logs) and `on-demand` for a log that a request built.
+`timeZone` is the [reports timezone](#reports-timezone) of the log.
 `auditEvents` counts and fingerprints the `AuditEvent` resources the log reads.
-`snapshotDataFingerprint` fingerprints those events together with the issued values.
+`snapshotDataFingerprint` fingerprints those events together with the issued values and `timeZone`.
 
 The module sorts `entries` by patient name, then drug name, then issue date.
 The module leaves out empty fields, so an entry without a cancellation has no `cancellationStatus`.
@@ -122,13 +146,65 @@ The response headers carry the `metadata` fields:
 * `X-Practitioner-Log-Period-From` and `X-Practitioner-Log-Period-To`: `period`
 * `X-Practitioner-Log-Report-Kind`: `reportKind`
 * `X-Practitioner-Log-Generation-Mode`: `generationMode`
+* `X-Practitioner-Log-Time-Zone`: `timeZone`
 * `X-Practitioner-Log-Audit-Events-Count` and `X-Practitioner-Log-Audit-Events-Fingerprint`: `auditEvents`
 * `X-Practitioner-Log-Snapshot-Data-Fingerprint`: `snapshotDataFingerprint`
 
+## Monthly Logs
+
+Once 25 hours have passed since a calendar month ended in the [reports timezone](#reports-timezone), the module builds the **monthly log** of each practitioner who signed a controlled prescription in that month, and [archives](#archives) it.
+The 25 hours let pharmacies send their final answers to the month's last prescriptions, so the log shows settled delivery statuses.
+
+A monthly log:
+
+* covers the first to the last day of the month
+* has `generationMode` `monthly`
+* exists once for each practitioner and month, also when several instances of the module run, and after a change of `REPORTS_TIMEZONE`
+
+The module builds the monthly log also when a log of that month from a request is already archived.
+It builds no monthly log for a practitioner who signed no controlled prescription in the month, and none for months that ended before the latest one.
+
+The module's scheduler builds the monthly logs in a run that starts every day at 02:00 (UTC in the module's Docker image), so keep `DISABLE_SCHEDULER` at `false`.
+
+### Deliver the Monthly Logs
+
+To deliver each practitioner's log of the previous month:
+
+1. Wait at least 25 hours after the month ended in the reports timezone.
+2. Request the month's first and last day with `refresh=true`.
+3. Deliver the returned log to the practitioner, whatever its `generationMode`, without waiting for the practitioner to ask, no later than seven calendar days after the month ended.
+
+A request without `refresh` can return a log that the module archived before the month ended, which can miss the month's last signings.
+
+If you request the month before the module builds the monthly log, the module archives the log of your request and later the monthly log, so the month can have both.
+
+### Monitor the Monthly Logs
+
+The module records each run as an `EPrescriptionSchedulerJob` resource with `taskName` `generate-monthly-practitioner-logs`.
+
+A failure for one practitioner does not stop the run for the others.
+For each failure, the module writes an error log line with the practitioner id, the month, and the reason.
+The module retries a failed run up to four times, one hour apart, and each attempt builds only the logs that are still missing.
+
+After the last attempt, the `EPrescriptionSchedulerJob` has `status` `failed` when either is true:
+
+* a practitioner still has no monthly log of the month: `statusReason` names the month and each such practitioner
+* the module could not find the practitioners who signed in the month: `statusReason` names the month and the reason
+
+A failed run means that the module could not confirm that every practitioner has a log of the month.
+The run of the next day builds the logs that are still missing.
+
+The module sends no alert.
+Set up an alert for a failed run and for a day without a run, because a practitioner still without a log of the previous month seven days after it ended breaks the DEA monthly log requirement.
+The [`services_scheduler_tasks_total`](../reference/list-of-metrics.md) metric counts the runs by `taskName` and `status`.
+
 ## Archives
 
-The first request for a practitioner and period builds the log and archives it.
-Later requests for the same practitioner and period return the log from the newest archive unchanged, in JSON or CSV.
+A request returns the log from the newest archive of the practitioner and period, monthly or on-demand, in JSON or CSV.
+`generationMode` in JSON and the `X-Practitioner-Log-Generation-Mode` header in CSV say which kind it is.
+A request for the first and the last day of a month returns the [monthly log](#monthly-logs), unless a newer on-demand log of that month is archived.
+
+When no log of the practitioner and period is archived, the request builds the log and archives it as an on-demand log.
 
 The module keeps every archive and never changes one.
 
@@ -137,6 +213,7 @@ The module keeps every archive and never changes one.
 <summary>Archive DocumentReference</summary>
 
 The attachment points to the `Binary` that holds the log JSON.
+The `archive-key` identifier of a monthly log has `monthly` in place of `on-demand`.
 
 ```json
 {
@@ -183,15 +260,16 @@ The attachment points to the `Binary` that holds the log JSON.
 
 ### Refresh
 
-With `refresh=true`, the module builds the log again and compares its `snapshotDataFingerprint` with the newest archive's:
+With `refresh=true`, the module builds the log again and compares its `snapshotDataFingerprint` with the newest archive's, monthly or on-demand:
 
-* The fingerprints differ: the module archives the new log and returns it.
+* The fingerprints differ: the module archives the new log as an on-demand log and returns it.
 * The fingerprints match: the module returns the log from the newest archive.
 
-The fingerprint changes when either is true:
+The fingerprint changes when any of these is true:
 
 * the practitioner signed another controlled prescription in the period
 * the module recorded a new `AuditEvent` for a prescription in the log
+* `REPORTS_TIMEZONE` differs from the `timeZone` of the newest archive
 
 An edit to the prescription's resources after signing does not change the fingerprint, because the log shows the [issued values](#issued-values).
 
