@@ -23,7 +23,7 @@ The module places a prescription in the period by its signing time, so a prescri
 
 The **reports timezone** is the timezone whose calendar days define the period of a log and the `issueDate` of its entries.
 `REPORTS_TIMEZONE` sets it as an IANA zone id, such as `America/New_York`. The default is `UTC`.
-The module does not start when the value is not an IANA zone id.
+The module does not start when a nonblank value is not an IANA zone id.
 
 Set `REPORTS_TIMEZONE` to the timezone that governs your monthly compliance reporting before the module builds its first [monthly log](#monthly-logs).
 
@@ -36,7 +36,7 @@ The `issueDate` of an entry is its signing date in the reports timezone, and `si
 A change of `REPORTS_TIMEZONE` changes no [archive](#archives):
 
 * A request without `refresh` can return a log that the module built with the earlier timezone. `metadata.timeZone` names that timezone.
-* Prescriptions signed near the boundary between the last month whose monthly logs the module archived before the change and the month after it can be missing from the logs of both months, or be in both.
+* Prescriptions signed near the boundary between the last month whose monthly logs the module archived before the change and the month after that can be missing from the logs of both months, or be in both.
   Request the earlier of the two months with `refresh=true` to get a log under the new timezone.
 
 ## Access Policy

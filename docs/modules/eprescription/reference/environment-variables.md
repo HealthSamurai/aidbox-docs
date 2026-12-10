@@ -10,7 +10,7 @@ Here is a full list of environment variables used by the module:
 * `LOG_LEVEL` – Level of logs severity. Available values: trace, debug, info, warn, error, fatal, report, default is - **info.**
 * `LOG_FORMAT` – Output format for logs. Available values: json, text, default is - **text**.
 * `DISABLE_SCHEDULER` - boolean variable for disabling internal task scheduler, by default scheduler is on
-* `REPORTS_TIMEZONE` – IANA zone id of the timezone whose calendar days define report periods and dates, such as `America/New_York`. Default: `UTC`, also for a blank value. The module does not start with a value that is not an IANA zone id. See [Reports Timezone](../epcs/practitioner-log.md#reports-timezone).
+* `REPORTS_TIMEZONE` – IANA zone id of the timezone whose calendar days define report periods and dates, such as `America/New_York`. Default: `UTC`, also for a blank value. The module does not start with a nonblank value that is not an IANA zone id. See [Reports Timezone](../epcs/practitioner-log.md#reports-timezone).
 * `JAVA_OPTS` – allows to pass additional JVM options
 
 
