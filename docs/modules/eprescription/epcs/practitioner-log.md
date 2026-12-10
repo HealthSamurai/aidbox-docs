@@ -152,8 +152,8 @@ The response headers carry the `metadata` fields:
 
 ## Monthly Logs
 
-Once 25 hours have passed since a calendar month ended in the [reports timezone](#reports-timezone), the module builds the **monthly log** of each practitioner who signed a controlled prescription in that month, and [archives](#archives) it.
-The 25 hours let pharmacies send their final answers to the month's last prescriptions, so the log shows settled delivery statuses.
+Once 30 hours have passed since a calendar month ended in the [reports timezone](#reports-timezone), the module builds the **monthly log** of each practitioner who signed a controlled prescription in that month, and [archives](#archives) it.
+The 30 hours let pharmacies send their final answers to the month's last prescriptions, or let the module record that a final answer never came, so the log shows settled delivery statuses.
 
 A monthly log:
 
@@ -170,7 +170,7 @@ The module's scheduler builds the monthly logs in a run that starts every day at
 
 To deliver each practitioner's log of the previous month:
 
-1. Wait at least 25 hours after the month ended in the reports timezone.
+1. Wait at least 30 hours after the month ended in the reports timezone.
 2. Request the month's first and last day with `refresh=true`.
 3. Deliver the returned log to the practitioner, whatever its `generationMode`, without waiting for the practitioner to ask, no later than seven calendar days after the month ended.
 
