@@ -36,7 +36,7 @@ The `issueDate` of an entry is its signing date in the reports timezone, and `si
 A change of `REPORTS_TIMEZONE` changes no [archive](#archives):
 
 * A request without `refresh` can return a log that the module built with the earlier timezone. `metadata.timeZone` names that timezone.
-* Prescriptions signed near the boundary between two months can be missing from the logs of both months, or be in both: the last month whose monthly logs the module archived before the change, and the month after it.
+* Prescriptions signed near the boundary between the last month whose monthly logs the module archived before the change and the month after it can be missing from the logs of both months, or be in both.
   Request the earlier of the two months with `refresh=true` to get a log under the new timezone.
 
 ## Access Policy
