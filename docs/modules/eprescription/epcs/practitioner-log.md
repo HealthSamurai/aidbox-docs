@@ -22,8 +22,9 @@ The module places a prescription in the period by its signing time, so a prescri
 ## Reports Timezone
 
 The **reports timezone** is the timezone whose calendar days define the period of a log and the `issueDate` of its entries.
-`REPORTS_TIMEZONE` sets it as an IANA zone id, such as `America/New_York`. The default is `UTC`.
-The module does not start when a nonblank value is not an IANA zone id.
+`REPORTS_TIMEZONE` sets it as a zone id that Java supports, such as `America/New_York`. The default is `UTC`.
+The module does not start when a nonblank value is not a zone id that Java supports.
+Java does not support a few old IANA names, such as `EST` and `GMT+0`.
 
 Set `REPORTS_TIMEZONE` to the timezone that governs your monthly compliance reporting before the module builds its first [monthly log](#monthly-logs).
 
