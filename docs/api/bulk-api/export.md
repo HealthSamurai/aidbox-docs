@@ -489,6 +489,100 @@ Prefer: respond-async
 
 The status endpoint works the same way as other export levels. Poll `/fhir/$export-status/<id>` to check progress, and send a DELETE request to cancel.
 
+## Indexes for patient and group export
+
+Group-level export and patient-level export with the `patient` parameter select the resources that reference the requested patients. Aidbox builds this filter from the paths of the [FHIR Patient Compartment](http://hl7.org/fhir/r4/compartmentdefinition-patient.html), and the generated SQL differs from FHIR search SQL. The search indexes from [Create Indexes Manually](../../deployment-and-maintenance/indexes/create-indexes-manually.md) (a GIN index on `resource`, B-tree indexes on extracted values) don't serve this filter. Without dedicated indexes, PostgreSQL reads every exported table in full, even for a group with one member.
+
+Aidbox selects Patient resources by primary key, so the Patient table needs no extra index. Patient-level export without the `patient` parameter exports the resources of all patients and reads the tables in full; the indexes below don't apply to it.
+
+### Generated SQL
+
+A group-level export of Observations:
+
+```http
+GET /fhir/Group/<group-id>/$export?_type=Observation
+Accept: application/fhir+json
+Prefer: respond-async
+```
+
+For a group with members `pt-1`, `pt-2` and `pt-3`, Aidbox reads the Observation table with this query (the select list is shortened):
+
+```sql
+SELECT ...
+FROM "observation" dump_rt
+WHERE jsonb_path_query_array(dump_rt.resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1","pt-2","pt-3"}'
+   OR jsonb_path_query_array(dump_rt.resource, '$."performer"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1","pt-2","pt-3"}'
+```
+
+Each `OR` branch covers one compartment path of the resource type, here `Observation.subject` and `Observation.performer`. The jsonpath keeps the references to Patient and returns their ids, and the `?|` operator matches them against the requested ids.
+
+A patient-level export with the `patient` parameter produces the same filter:
+
+```http
+GET /fhir/Patient/$export?patient=pt-1&_type=Observation&_since=2026-01-01T00:00:00Z
+Accept: application/fhir+json
+Prefer: respond-async
+```
+
+```sql
+SELECT ...
+FROM "observation" dump_rt
+WHERE dump_rt.ts > '2026-01-01T00:00:00Z'
+  AND (jsonb_path_query_array(dump_rt.resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1"}'
+    OR jsonb_path_query_array(dump_rt.resource, '$."performer"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1"}')
+```
+
+### Recommended indexes
+
+Create a GIN expression index for each compartment path. For Observation:
+
+```sql
+CREATE INDEX CONCURRENTLY
+IF NOT EXISTS observation_export_subject
+ON "observation"
+USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+
+CREATE INDEX CONCURRENTLY
+IF NOT EXISTS observation_export_performer
+ON "observation"
+USING gin (jsonb_path_query_array(resource, '$."performer"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+```
+
+Follow these rules:
+
+* Index every compartment path of each resource type you export. The filter joins the paths with `OR`, and PostgreSQL falls back to a sequential scan when one branch has no index.
+* Copy the expression character for character. PostgreSQL uses an expression index only when the query contains the same expression. The expressions on this page match Aidbox 2611 and later.
+* Keep the default `jsonb_ops` operator class. The `jsonb_path_ops` class doesn't support the `?|` operator.
+* Use `CREATE INDEX CONCURRENTLY` on a live database, so the index build doesn't block writes.
+
+When a group covers a large share of a table, PostgreSQL can still choose a sequential scan, because reading the whole table costs less than following the index.
+
+### Check the query plan
+
+Run `EXPLAIN` with the filter that Aidbox generates and a real patient id:
+
+```sql
+EXPLAIN
+SELECT id
+FROM "observation" dump_rt
+WHERE jsonb_path_query_array(dump_rt.resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1"}'
+   OR jsonb_path_query_array(dump_rt.resource, '$."performer"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1"}';
+```
+
+With the indexes in place, the plan contains a bitmap index scan for each path:
+
+```text
+Bitmap Heap Scan on observation dump_rt
+  Recheck Cond: (...)
+  ->  BitmapOr
+        ->  Bitmap Index Scan on observation_export_subject
+              Index Cond: (...)
+        ->  Bitmap Index Scan on observation_export_performer
+              Index Cond: (...)
+```
+
+`Seq Scan on observation` in the plan means that a path has no index or that the index expression differs from the generated one. Repeat this check after you upgrade Aidbox.
+
 ## Consent-based patient filtering
 
 {% hint style="info" %}
