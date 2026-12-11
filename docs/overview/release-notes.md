@@ -14,7 +14,7 @@ Work in progress: this section lists changes in the `edge` channel and grows unt
 
 **Features**
 
-* **[Filter audit events by client or user](../access-control/audit-and-logging.md#filter-by-client-or-user)**: destinations of the audit events topic accept the `agent` filter parameter with `eq` and `ne`. It matches the client id and the user identifier of the request, so `"comparator": "ne"` with `"value": "migration"` drops the events of a migration client. Aidbox does not build an event that no destination accepts.
+* **[Filter audit events by client or user](../access-control/audit-and-logging.md#filter-by-client-or-user)**: destinations of the audit events topic accept the `agent` filter parameter with `eq` and `ne`. It matches the client id or the user identifier of the request: `"comparator": "ne"` with `"value": "migration"` drops the events of the `migration` client, and Aidbox skips building them.
 
 **Bug fixes and improvements**
 
