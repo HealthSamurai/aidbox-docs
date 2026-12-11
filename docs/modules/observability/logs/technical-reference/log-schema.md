@@ -17,7 +17,9 @@ description: Configure and manage Aidbox logging with Log Schema for observabili
 | **msg**     | string      | event description                                                             |
 | **err**     | string      | error description                                                             |
 | **etr**     | string      | exception stack trace                                                         |
-| **ctx**     | string      | context id                                                                    |
+| **ctx**     | string      | request id, see [REST logs](#rest-logs)                                       |
+| **trace_id** | string     | id of the trace the record was written in, 32 hex characters. See [Correlate logs with traces](../how-to-guides/opentelemetry-logs.md#correlate-logs-with-traces) |
+| **span_id** | string      | id of the span that was active when Aidbox wrote the record, 16 hex characters |
 | **ctx_end** | bool        | flag last item in context, used to help aggregate log entries for one context |
 
 ## Event types
@@ -46,7 +48,7 @@ In table below you can see the most popular log events:
 | Attribute     | type   | Description                                            |
 | ------------- | ------ | ------------------------------------------------------ |
 | **ev**        | string | **w/req** - start request, **w/resp** - end of request |
-| **ctx**       | string | request id                                             |
+| **ctx**       | string | request id: the trace id from the `traceparent` header, else the `x-request-id` header, else an id that Aidbox generates |
 | **w_url**     | url    | request URL                                            |
 | **w_r**       | string | request URL template (i.e. GET /fhir/Patient/?)        |
 | **w_m**       | string | HTTP method in lower-case                              |
