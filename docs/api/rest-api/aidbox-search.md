@@ -456,6 +456,8 @@ plan: |-
 
 If your query is slow and you see Seq Scans , it's time to build indexes. Do not forget to run a vacuum analyze on the tables involved in query. Read more about [PostgreSQL Explain](https://www.postgresql.org/docs/current/using-explain.html).
 
+The response also has `query-inline`, the same SQL with its parameters written in, which runs as it is through `POST /$psql`. Both are JDBC SQL: the jsonb operators `?`, `?|` and `?&` appear escaped as `??`, `??|` and `??&`. Replace `??` with `?` before you run the SQL in `psql` or pgAdmin.
+
 This parameter can be used for debugging too. If an SQL error happens, `_explain` will show the original query:
 
 ```http
