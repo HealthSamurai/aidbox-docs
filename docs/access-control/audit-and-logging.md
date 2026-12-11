@@ -60,13 +60,14 @@ For a step-by-step setup, see [How to subscribe to audit events](../tutorials/se
 
 ### Filter audit events
 
-Add `filterBy` to a destination to receive part of the audit events. The audit events topic defines three filter parameters:
+Add `filterBy` to a destination to receive part of the audit events. The audit events topic defines four filter parameters:
 
 | Filter parameter | AuditEvent element | Values |
 |---|---|---|
 | `type` | `type.code` | `rest`: FHIR and Aidbox REST API, SDC operations, password changes. `110112`: SQL queries. `110113`: access granted to a client. `110114`: login, logout, refresh token. |
 | `subtype` | `subtype.code` | `create`, `update`, `patch`, `delete`, `read`, `vread`, `search`, `$import`, `$load`, `$purge`, `$purge-organization`, `sql` (`$sql`, `$psql`, `$query`, `$dump-sql`, SQL notebooks, attribute analysis), `110122` (login, refresh token), `110123` (logout), `110139` (password changed), `password-force-reset`, `password-self-reset`, `AuthZ-Consent` (access granted to a client). SDC operations: `assemble-form`, `populate`, `populate-link`, `questionnaire-package`, `generate-form-token`, `generate-form-link`, `generate-link`, `start-link`, `submit`, `update-response`, `amend-response`, `submit-response`. |
 | `action` | `action` | `C`: create, SDC `populate-link` and `start-link`. `R`: read, vread. `U`: update, patch, password changes, SDC `submit` and response changes. `D`: delete. `E`: search, queries, other operations, authentication. |
+| `agent` | `agent.who.identifier.value` | The client id and the user identifier of the request, see [Filter by client or user](#filter-by-client-or-user). |
 
 A `subtype` filter matches when any `subtype` of the event matches. Password reset events carry both `110139` and their reset subtype.
 
@@ -85,6 +86,34 @@ This filter keeps create, update, and delete events and drops reads, searches, a
 Comma-separated values match when any of them matches, and several filters match when all of them match. With `"comparator": "ne"`, the same filter keeps every event except create, update, and delete. See [Filter events with filterBy](../modules/topic-based-subscriptions/aidbox-topic-based-subscriptions.md#filter-events-with-filterby) for the full rules.
 
 Aidbox checks the filters before it builds an event. With the filter above on every destination, reads and searches carry no audit overhead.
+
+#### Filter by client or user
+
+The `agent` filter selects or drops the events of a client or a user. This filter drops the events of the `migration` client, for example during a data migration:
+
+```json
+"filterBy": [
+  {
+    "filterParameter": "agent",
+    "comparator": "ne",
+    "value": "migration"
+  }
+]
+```
+
+A request gives the filter up to two values:
+
+* The client id: `id` of the `Client` resource, `box-ui` for requests from Aidbox UI.
+* The user identifier: `id` of the `User` resource, `sub` of an external JWT, `username` of a token checked by token introspection, or the username of a portal user.
+
+A request with an external JWT that a `TokenIntrospector` validates has no Aidbox client, and its `sub` is the only value.
+
+* With `eq`, an event matches when any of its values matches. `"value": "alice"` selects the events of user `alice` from any client.
+* With `ne`, an event matches when none of its values matches. Events of unauthenticated requests have no values and match `ne`.
+* Aidbox compares the value only and ignores `identifier.system`.
+* For an event that you publish with [`$aidbox-audit`](#publish-audit-events-from-your-application), the values are `agent.who.identifier.value` of every agent of the event.
+
+Combine `agent` with other filters to narrow it. `agent` = `migration` with `ne` and `action` = `C,U,D` with `eq` keep create, update, and delete events of every client except `migration`.
 
 ### Store audit events in Aidbox
 
@@ -313,7 +342,7 @@ accept: application/json
 How the operation behaves:
 
 * Aidbox replaces the `id` of the event with a UUIDv7 and delivers the event to every destination of the topic with the same `id`.
-* Aidbox applies the `filterBy` of each destination to the `type`, `subtype`, and `action` of the event, see [Filter audit events](#filter-audit-events). A destination whose filter rejects the event does not receive it.
+* Aidbox applies the `filterBy` of each destination to the `type`, `subtype`, `action`, and agent identifiers of the event, see [Filter audit events](#filter-audit-events). A destination whose filter rejects the event does not receive it.
 * Aidbox does not validate the event against the BALP profiles and does not add the organization of the request to its `meta`. The event reaches the destinations as you sent it.
 * Aidbox does not store the event. To keep it in the `AuditEvent` table, run a [recorder](#store-audit-events-in-aidbox) on the topic.
 * Aidbox responds with `200` and an `OperationOutcome` once every destination has accepted the event. With no destinations on the topic, it responds with `200` too. A request without a `Parameters` body, without the `resource` or `topic` parameter, with a resource other than an AuditEvent, or with a topic other than the audit events topic returns `422`.

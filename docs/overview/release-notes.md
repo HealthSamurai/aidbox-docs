@@ -14,6 +14,8 @@ Work in progress: this section lists changes in the `edge` channel and grows unt
 
 **Features**
 
+* **[Filter audit events by client or user](../access-control/audit-and-logging.md#filter-by-client-or-user)**: destinations of the audit events topic accept the `agent` filter parameter with `eq` and `ne`. It matches the client id or the user identifier of the request: `"comparator": "ne"` with `"value": "migration"` drops the events of the `migration` client, and Aidbox skips building them.
+
 **Bug fixes and improvements**
 
 * The [CapabilityStatement](../api/rest-api/other/capability-statement.md#software) now has `software`, with `name: Aidbox` and the running Aidbox version. FHIR clients that identify a server by `software.name` showed Aidbox as an unknown server. The TerminologyCapabilities from `GET /fhir/metadata?mode=terminology` carries the same `software` and passes `$validate`: before, it failed the `tcp-2` and `tcp-4` invariants and had an empty `codeSystem` array.
