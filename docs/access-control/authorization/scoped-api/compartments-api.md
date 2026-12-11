@@ -30,6 +30,8 @@ Aidbox reads each compartment from a setting that holds the canonical URL (`url`
 
 The FHIR core packages of R3, R4, R4B, R5, and R6 use the same URLs. Only R6 has a Group compartment: on earlier versions, while `fhir.compartment.group` is not set, Group has no compartment and `Group/[id]/$everything` returns only the Group.
 
+`$everything` and compartment search skip a compartment parameter whose SearchParameter expression the Aidbox search can't evaluate, and Aidbox logs a `fhir.compartments/compartment-param-skipped` warning. In R6 core, these are `Consent.actor` and `RequestOrchestration.participant`: their expressions use `repeat()`. Aidbox searches Consent and RequestOrchestration by the other parameters of the compartment. The RelatedPerson compartment has no other parameter for RequestOrchestration, so `RelatedPerson/[id]/$everything` returns no RequestOrchestration.
+
 Besides `$everything` and compartment search, audit (patient references in AuditEvent), `$purge`, bulk export, SQL on FHIR patient filters, and SMART Health Cards read `fhir.compartment.patient`. SMART scopes use a [separate setting](../smart-on-fhir/smart-scopes-for-limiting-access.md#smart-patient-compartment).
 
 ## Defining Compartments (FHIR R4)
@@ -542,14 +544,12 @@ GET [base]/Condition?patient=[id]
 GET [base]/Condition?patient=[id]&code:in=http://hspc.org/ValueSet/acute-concerns
 ```
 
-The outcome of a compartment search is the same as the equivalent FHIR search. For example, both these searches return the same outcome if there is no patient 333:
+A compartment search returns the same resources as the equivalent FHIR search. The two differ when the patient doesn't exist. If there is no patient 333, the compartment search returns `404`, and the FHIR search returns an empty Bundle:
 
 ```
 GET [base]/Patient/333/Condition
 GET [base]/Condition?patient=333
 ```
-
-If the patient doesn't exist or the user has no access to the patient, both these searches return an empty bundle with no matches.&#x20;
 
 However, there is a key difference in functionality between compartment-based searches and direct searches with parameters. Consider this search:
 

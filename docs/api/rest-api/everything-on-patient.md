@@ -1,45 +1,16 @@
 ---
-description: Retrieve all FHIR resources related to a patient using the $everything operation with filtering parameters.
+description: Retrieve all FHIR resources related to a patient using the $everything operation, page by page, with type and care date filters.
 ---
 
 # $everything on Patient
 
-This operation returns all the information related to one or more patients described in the resource or context on which this operation is invoked. The response is a bundle. Returns resources that the server has that are related to the patient\
-\
-Run Patient-everything:
-
-```yaml
-GET [base]/fhir/Patient/[id]/$everything
-```
-
-## Patient-everything supported parameters <a href="#patient-everything-parameters" id="patient-everything-parameters"></a>
-
-<table><thead><tr><th width="212.70358306188928">Query parameter</th><th></th></tr></thead><tbody><tr><td><strong>_since</strong></td><td>Include resources updated after the specified timestamp.</td></tr><tr><td><a href="aidbox-search.md#timeout"><strong>_timeout</strong></a></td><td>Set timeout for every internal search. </td></tr><tr><td><a href="fhir-search/searchparameter.md#count"><strong>_count</strong></a></td><td>Limits return of each resource type. Partial support without pagination.</td></tr></tbody></table>
-
-## Examples
-
-Get all resources directly linked to the patient `pt-1`:
+`$everything` returns the patient and the resources of the patient's compartment as a `searchset` Bundle, page by page:
 
 ```http
-GET /fhir/Patient/pt-1/$everything
+GET /fhir/Patient/[id]/$everything
 ```
 
-Get all resources directly linked to the patient `pt-1` that were created or updated after Jan 1st 2021:
-
-```http
-GET /fhir/Patient/pt-1/$everything?_since=2021-01-01T00:00:00Z
-```
-
-## Performance note
-
-`$everything` is a heavy operation that performs several SQL requests. If one of the request's duration is too long, the operation will fail due to timeout.
-
-This can be fixed in two ways:
-
-* Add `_timeout=<n-seconds>` search parameter;
-* Optimize the request by adding an index.
-
-Aidbox finds everything about the patient with the search parameters listed in the Patient compartment that the [`fhir.compartment.patient`](../../reference/all-settings.md#fhir.compartment.patient) setting points to. By default, it's the FHIR core Patient compartment:
+Aidbox finds the resources with the search parameters of the Patient compartment that the [`fhir.compartment.patient`](../../reference/all-settings.md#fhir.compartment.patient) setting points to. By default, it's the FHIR core Patient compartment:
 
 ```http
 GET /fhir/CompartmentDefinition?url=http://hl7.org/fhir/CompartmentDefinition/patient
@@ -47,36 +18,154 @@ GET /fhir/CompartmentDefinition?url=http://hl7.org/fhir/CompartmentDefinition/pa
 
 To use your own Patient compartment, upload it with your own `url` and set `fhir.compartment.patient` to that URL. Aidbox doesn't pick an uploaded CompartmentDefinition by `code`. See [Compartments API](../../access-control/authorization/scoped-api/compartments-api.md#defining-compartments-fhir-r4).
 
-For example, we suspect, that $everything operation is slow because we have a lot of Observations. The internal search for Observations that refer Patient is:
+The result holds the resources of the compartment only. A Practitioner or a Medication that an Observation refers to comes in the result only when the compartment includes it.
 
+## Patient-everything supported parameters <a href="#patient-everything-parameters" id="patient-everything-parameters"></a>
+
+| Parameter | Description |
+|---|---|
+| `_type` | Comma-separated resource types to return, such as `_type=Observation,Condition`. You can repeat the parameter. The patient comes in the result only when `_type` includes `Patient`. |
+| `start` | Start of the care date range: a date or dateTime, such as `2026-01-31` or `2026-01-31T10:00:00Z`. See [Care dates](#care-dates). |
+| `end` | End of the care date range, in the same format as `start`. |
+| `_since` | Include resources updated after the specified timestamp. It applies to the patient too. |
+| `_count` | Number of resources in a Bundle, across all resource types. The default is [`fhir.search.default-params.count`](../../reference/all-settings.md#fhir.search.default-params.count), the maximum is `1000`. |
+| `_page_token` | Position of the next page. Aidbox puts it into the `next` link of a Bundle. |
+| [`_timeout`](aidbox-search.md#timeout) | Timeout of every search inside the operation, in seconds. |
+| `_elements`, `_summary` | Apply to every resource in the result, as in a search. `_summary=count` isn't supported. |
+| `_format`, `_pretty` | Format of the response. |
+
+Aidbox answers `400` to any other parameter, such as a search parameter or `_include`.
+
+## Paging
+
+A Bundle holds at most `_count` resources and has a `next` link while more resources remain. Follow the `next` link as it is until a Bundle comes without one:
+
+```http
+GET /fhir/Patient/pt-1/$everything?_count=1
 ```
+
+```json
+{
+  "resourceType": "Bundle",
+  "type": "searchset",
+  "link": [
+    {
+      "relation": "self",
+      "url": "http://localhost:8080/fhir/Patient/pt-1/%24everything?_count=1"
+    },
+    {
+      "relation": "next",
+      "url": "http://localhost:8080/fhir/Patient/pt-1/%24everything?_count=1&_page_token=MXxDaGFyZ2VJdGVtfDE"
+    }
+  ],
+  "entry": [
+    {
+      "resource": {"resourceType": "Patient", "id": "pt-1"}
+    }
+  ]
+}
+```
+
+The patient opens the first page. The other resources follow in the order of the resource types in the CompartmentDefinition, and Aidbox sorts the resources of each type by `id`. A Bundle has no `total`.
+
+{% hint style="info" %}
+Aidbox reads every page when you request it. If someone creates or deletes resources of the patient between your requests, a resource can come on two pages or on none.
+{% endhint %}
+
+## Care dates
+
+`start` and `end` select the resources by care date. Aidbox adds `date=ge[start]` and `date=le[end]` to the search of each resource type whose `date` search parameter is `http://hl7.org/fhir/SearchParameter/clinical-date`: 17 resource types in R4, such as Encounter, Observation, Procedure, and DiagnosticReport, and 27 in R5. A period matches when it overlaps the range.
+
+Aidbox returns the patient and the resources of other types, such as Condition and MedicationRequest in R4, whatever their dates.
+
+`_since` filters by the time of the last update, `start` and `end` by the time of care. You can combine them.
+
+## Errors
+
+| Status | When |
+|---|---|
+| `400` | An unsupported parameter, `_summary=count`, an unknown resource type in `_type`, an invalid `start`, `end`, or `_since`, a `_count` other than a positive integer, or a changed `_page_token` |
+| `404` | The patient doesn't exist |
+| `422` | An invalid `_timeout` |
+
+The OperationOutcome tells what is wrong:
+
+```json
+{
+  "resourceType": "OperationOutcome",
+  "issue": [
+    {
+      "severity": "fatal",
+      "code": "invalid",
+      "diagnostics": "$everything does not support the parameters code, _include. Supported: _count, _elements, _format, _page_token, _pretty, _since, _summary, _timeout, _type, end, start"
+    }
+  ]
+}
+```
+
+When the search of a resource type fails, for example on a timeout, the response is the error of that search, with no resources.
+
+## Other compartments
+
+`$everything` works the same way on Encounter, Practitioner, RelatedPerson, Device, and Group: Aidbox uses the compartment of the `fhir.compartment.*` setting for the type, and the resource opens the result. Only R6 has a Group compartment by default. See [Compartments API](../../access-control/authorization/scoped-api/compartments-api.md).
+
+```http
+GET /fhir/Encounter/enc-1/$everything
+```
+
+On a resource type without a compartment, `$everything` returns the resource only.
+
+## Organization API
+
+With [Organization-based access control](../../access-control/authorization/scoped-api/organization-based-hierarchical-access-control/README.md#everything), run `$everything` through the organization's FHIR API:
+
+```http
+GET /Organization/org-1/fhir/Patient/pt-1/$everything
+```
+
+Aidbox runs every search of the operation through the organization's API, and the `next` links keep the organization path.
+
+## Audit
+
+`$everything` writes one AuditEvent per request, and a page is a request. The event is a search with the request URL as its query: `IHE.BasicAudit.PatientQuery` with the patient for `Patient/[id]/$everything` and `IHE.BasicAudit.Query` for other compartments. See [Audit coverage](../../access-control/audit-and-logging.md#audit-coverage).
+
+## Performance note
+
+`$everything` runs a search for every resource type of the compartment. If one of the searches runs longer than the timeout, the operation fails.
+
+You can fix it in two ways:
+
+* Add the `_timeout=<n-seconds>` parameter.
+* Optimize the slow search with an index.
+
+To find the slow search, run the search of a resource type with [\_explain](aidbox-search.md#explain). Suppose the patient has a lot of Observations. The Patient compartment lists two parameters for Observation:
+
+```yaml
 - code: Observation
   param:
     - subject
     - performer
 ```
 
-It will be transformed into:
+Aidbox searches the Observations of `pt-1` with:
 
 ```http
-GET /fhir/Observation?_filter=(subject eq Patient/pt1) or (performer eq Patient/pt1)
+GET /fhir/Observation?_count=100&_page=1&_sort=_id&_total=none&_filter=subject eq 'Patient/pt-1' or performer eq 'Patient/pt-1'
 ```
 
-To debug this, we can query using [\_explain](aidbox-search.md#explain) search parameter:
+Add `_explain=plan` to the same search to see the SQL and the PostgreSQL plan:
 
 ```http
-GET /fhir/Observation?_filter=(subject eq Patient/pt1) or (performer eq Patient/pt1)&_explain=plan
+GET /fhir/Observation?_count=100&_page=1&_sort=_id&_total=none&_filter=subject eq 'Patient/pt-1' or performer eq 'Patient/pt-1'&_explain=plan
 ```
 
-And now we see the SQL and the PostgreSQL plan:
-
-```sql
+```yaml
 query:
   - >-
-    SELECT "observation".* FROM "observation" WHERE (("observation".resource @>
-    ?) OR ("observation".resource @> ?)) LIMIT ? OFFSET ? 
-  - '{"subject":{"id":"Patient"}}'
-  - '{"performer":[{"id":"Patient"}]}'
+    SELECT "observation".* FROM "observation" WHERE ("observation"."resource" @> ?
+    OR "observation"."resource" @> ?) ORDER BY "observation"."id" ASC LIMIT ? OFFSET ?
+  - '{"subject":{"resourceType":"Patient","id":"pt-1"}}'
+  - '{"performer":[{"resourceType":"Patient","id":"pt-1"}]}'
   - 100
   - 0
 plan: >-
@@ -85,7 +174,7 @@ plan: >-
   Execution Time: 130.015 ms
 ```
 
-The next step is to optimize the request.&#x20;
+The next step is to optimize the search. A GIN index on `resource` serves the `@>` conditions.
 
 See:
 

@@ -373,31 +373,20 @@ sequenceDiagram
     participant Database
     
     Client->>+Aidbox: GET /fhir/Patient/123/$everything
-    
-    Note over Aidbox: Resource Discovery Phase
-    Aidbox->>+Database: Query Patient/123
+    Aidbox->>+Database: Read Patient/123
     Database-->>-Aidbox: Patient resource
-    
-    Aidbox->>+Database: Query Encounters for Patient/123
-    Database-->>-Aidbox: Related Encounters
-    
-    Aidbox->>+Database: Query Observations for Encounters
-    Database-->>-Aidbox: Observations
-    
-    Aidbox->>+Database: Query Medications for Patient/123
-    Database-->>-Aidbox: Medications
-    
-    Aidbox->>+Database: Query Procedures, Conditions, etc.
-    Database-->>-Aidbox: Other related resources
-    
-    Note over Aidbox: Bundle Assembly Phase
-    
-    Aidbox-->>-Client: FHIR Bundle with complete<br/>clinical summary
+
+    loop Resource types of the Patient compartment, until the page is full
+        Aidbox->>+Database: Search by the compartment parameters, such as Observation by subject or performer
+        Database-->>-Aidbox: Resources of the type
+    end
+
+    Aidbox-->>-Client: Bundle with a page of resources and a next link
 ```
 
 The operation follows the [FHIR $everything specification](https://www.hl7.org/fhir/operation-patient-everything.html), which defines how to retrieve all resources related to a patient.
 
-`$everything` is particularly useful for generating patient summaries, supporting care transitions, and providing complete datasets for analytics or research purposes. The operation maintains referential integrity by including all related resources, ensuring that the complete clinical picture is preserved.
+Use `$everything` for patient summaries, care transitions, and patient data exports. The result holds the resources of the patient's compartment, page by page. A resource that the compartment doesn't include, such as a Practitioner that an Observation refers to, isn't in the result.
 
 See also:
 
