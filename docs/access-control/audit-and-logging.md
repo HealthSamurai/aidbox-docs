@@ -377,6 +377,8 @@ Aidbox also provides ways to [extend](../modules/observability/logs/extending-ai
 | REST Update (PUT/PATCH) | Yes | `IHE.BasicAudit.Update` / `PatientUpdate` | |
 | REST Delete | Yes | `IHE.BasicAudit.Delete` / `PatientDelete` | Entity reference includes `/_history/version`, see Known limitations |
 | REST Search | Yes | `IHE.BasicAudit.Query` / `PatientQuery` | |
+| [`$everything`](../api/rest-api/everything-on-patient.md#audit) | Yes | `IHE.BasicAudit.Query` / `PatientQuery` | One AuditEvent per request, a page included. `PatientQuery` with the patient for `Patient/[id]/$everything` |
+| Compartment search (`Patient/[id]/[type]`) | **No** | — | |
 | Bundle transaction | Yes | Per-entry BALP profiles | Each entry gets its own AuditEvent |
 | Password change | Yes | No (DICOM `110139`) | See [Password change AuditEvent](#password-change-auditevent) |
 | `$psql` / `$sql` | Yes | No (`aidbox/sql-interaction`) | Custom Aidbox type system |
