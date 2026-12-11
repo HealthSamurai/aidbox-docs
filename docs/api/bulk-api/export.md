@@ -489,6 +489,206 @@ Prefer: respond-async
 
 The status endpoint works the same way as other export levels. Poll `/fhir/$export-status/<id>` to check progress, and send a DELETE request to cancel.
 
+## Indexes for patient and group export
+
+Group-level export and patient-level export with the `patient` parameter select the resources that reference the requested patients. Aidbox builds this filter from the paths of the [FHIR Patient Compartment](http://hl7.org/fhir/r4/compartmentdefinition-patient.html), and the generated SQL differs from FHIR search SQL. The search indexes from [Create Indexes Manually](../../deployment-and-maintenance/indexes/create-indexes-manually.md) (a GIN index on `resource`, B-tree indexes on extracted values) don't serve this filter. Without dedicated indexes, PostgreSQL reads every exported table in full, even for a group with one member.
+
+Aidbox selects Patient resources by primary key, so the Patient table needs no extra index. Patient-level export without the `patient` parameter exports the resources of all patients and reads the tables in full; the indexes below don't apply to it.
+
+### Generated SQL
+
+A group-level export of Observations:
+
+```http
+GET /fhir/Group/<group-id>/$export?_type=Observation
+Accept: application/fhir+json
+Prefer: respond-async
+```
+
+For a group with members `pt-1`, `pt-2` and `pt-3`, Aidbox reads the Observation table with this query (the select list is shortened):
+
+```sql
+SELECT ...
+FROM "observation" dump_rt
+WHERE jsonb_path_query_array(dump_rt.resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1","pt-2","pt-3"}'
+   OR jsonb_path_query_array(dump_rt.resource, '$."performer"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1","pt-2","pt-3"}'
+```
+
+Each `OR` branch covers one compartment path of the resource type, here `Observation.subject` and `Observation.performer`. The jsonpath keeps the references to Patient and returns their ids, and the `?|` operator matches them against the requested ids.
+
+A patient-level export with the `patient` parameter produces the same filter:
+
+```http
+GET /fhir/Patient/$export?patient=pt-1&_type=Observation&_since=2026-01-01T00:00:00Z
+Accept: application/fhir+json
+Prefer: respond-async
+```
+
+```sql
+SELECT ...
+FROM "observation" dump_rt
+WHERE dump_rt.ts > '2026-01-01T00:00:00Z'
+  AND (jsonb_path_query_array(dump_rt.resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1"}'
+    OR jsonb_path_query_array(dump_rt.resource, '$."performer"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1"}')
+```
+
+### Recommended indexes
+
+Create a GIN expression index for each compartment path. For Observation:
+
+```sql
+CREATE INDEX CONCURRENTLY
+IF NOT EXISTS observation_export_subject
+ON "observation"
+USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+
+CREATE INDEX CONCURRENTLY
+IF NOT EXISTS observation_export_performer
+ON "observation"
+USING gin (jsonb_path_query_array(resource, '$."performer"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+```
+
+Follow these rules:
+
+* Index every compartment path of each resource type you export. The filter joins the paths with `OR`, and PostgreSQL falls back to a sequential scan when one branch has no index.
+* Copy the expression character for character. PostgreSQL uses an expression index only when the query contains the same expression. The expressions on this page match Aidbox 2611 and later.
+* Keep the default `jsonb_ops` operator class. The `jsonb_path_ops` class doesn't support the `?|` operator.
+* Use `CREATE INDEX CONCURRENTLY` on a live database, so the index build doesn't block writes.
+
+When a group covers a large share of a table, PostgreSQL can still choose a sequential scan, because reading the whole table costs less than following the index.
+
+<details>
+
+<summary>Indexes for all resource types in the R4 Patient compartment</summary>
+
+```sql
+CREATE INDEX CONCURRENTLY IF NOT EXISTS account_export_subject ON "account" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS adverseevent_export_subject ON "adverseevent" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS allergyintolerance_export_patient ON "allergyintolerance" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS allergyintolerance_export_recorder ON "allergyintolerance" USING gin (jsonb_path_query_array(resource, '$."recorder"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS allergyintolerance_export_asserter ON "allergyintolerance" USING gin (jsonb_path_query_array(resource, '$."asserter"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS appointment_export_participant_actor ON "appointment" USING gin (jsonb_path_query_array(resource, '$."participant"."actor"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS appointmentresponse_export_actor ON "appointmentresponse" USING gin (jsonb_path_query_array(resource, '$."actor"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS auditevent_export_agent_who ON "auditevent" USING gin (jsonb_path_query_array(resource, '$."agent"."who"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS auditevent_export_entity_what ON "auditevent" USING gin (jsonb_path_query_array(resource, '$."entity"."what"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS basic_export_subject ON "basic" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS basic_export_author ON "basic" USING gin (jsonb_path_query_array(resource, '$."author"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS bodystructure_export_patient ON "bodystructure" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS careplan_export_subject ON "careplan" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS careplan_export_activity_detail_performer ON "careplan" USING gin (jsonb_path_query_array(resource, '$."activity"."detail"."performer"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS careteam_export_subject ON "careteam" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS careteam_export_participant_member ON "careteam" USING gin (jsonb_path_query_array(resource, '$."participant"."member"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS chargeitem_export_subject ON "chargeitem" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS claim_export_patient ON "claim" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS claim_export_payee_party ON "claim" USING gin (jsonb_path_query_array(resource, '$."payee"."party"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS claimresponse_export_patient ON "claimresponse" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS clinicalimpression_export_subject ON "clinicalimpression" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS communication_export_subject ON "communication" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS communication_export_sender ON "communication" USING gin (jsonb_path_query_array(resource, '$."sender"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS communication_export_recipient ON "communication" USING gin (jsonb_path_query_array(resource, '$."recipient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS communicationrequest_export_subject ON "communicationrequest" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS communicationrequest_export_sender ON "communicationrequest" USING gin (jsonb_path_query_array(resource, '$."sender"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS communicationrequest_export_recipient ON "communicationrequest" USING gin (jsonb_path_query_array(resource, '$."recipient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS communicationrequest_export_requester ON "communicationrequest" USING gin (jsonb_path_query_array(resource, '$."requester"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS composition_export_subject ON "composition" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS composition_export_author ON "composition" USING gin (jsonb_path_query_array(resource, '$."author"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS composition_export_attester_party ON "composition" USING gin (jsonb_path_query_array(resource, '$."attester"."party"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS condition_export_subject ON "condition" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS condition_export_asserter ON "condition" USING gin (jsonb_path_query_array(resource, '$."asserter"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS consent_export_patient ON "consent" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS coverage_export_policyholder ON "coverage" USING gin (jsonb_path_query_array(resource, '$."policyHolder"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS coverage_export_subscriber ON "coverage" USING gin (jsonb_path_query_array(resource, '$."subscriber"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS coverage_export_beneficiary ON "coverage" USING gin (jsonb_path_query_array(resource, '$."beneficiary"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS coverage_export_payor ON "coverage" USING gin (jsonb_path_query_array(resource, '$."payor"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS coverageeligibilityrequest_export_patient ON "coverageeligibilityrequest" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS coverageeligibilityresponse_export_patient ON "coverageeligibilityresponse" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS detectedissue_export_patient ON "detectedissue" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS devicerequest_export_subject ON "devicerequest" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS devicerequest_export_performer ON "devicerequest" USING gin (jsonb_path_query_array(resource, '$."performer"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS deviceusestatement_export_subject ON "deviceusestatement" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS diagnosticreport_export_subject ON "diagnosticreport" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS documentmanifest_export_subject ON "documentmanifest" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS documentmanifest_export_author ON "documentmanifest" USING gin (jsonb_path_query_array(resource, '$."author"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS documentmanifest_export_recipient ON "documentmanifest" USING gin (jsonb_path_query_array(resource, '$."recipient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS documentreference_export_subject ON "documentreference" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS documentreference_export_author ON "documentreference" USING gin (jsonb_path_query_array(resource, '$."author"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS encounter_export_subject ON "encounter" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS enrollmentrequest_export_candidate ON "enrollmentrequest" USING gin (jsonb_path_query_array(resource, '$."candidate"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS episodeofcare_export_patient ON "episodeofcare" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS explanationofbenefit_export_patient ON "explanationofbenefit" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS explanationofbenefit_export_payee_party ON "explanationofbenefit" USING gin (jsonb_path_query_array(resource, '$."payee"."party"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS familymemberhistory_export_patient ON "familymemberhistory" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS flag_export_subject ON "flag" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS goal_export_subject ON "goal" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS group_export_member_entity ON "group" USING gin (jsonb_path_query_array(resource, '$."member"."entity"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS imagingstudy_export_subject ON "imagingstudy" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS immunization_export_patient ON "immunization" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS immunizationevaluation_export_patient ON "immunizationevaluation" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS immunizationrecommendation_export_patient ON "immunizationrecommendation" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS invoice_export_subject ON "invoice" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS invoice_export_recipient ON "invoice" USING gin (jsonb_path_query_array(resource, '$."recipient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS list_export_subject ON "list" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS list_export_source ON "list" USING gin (jsonb_path_query_array(resource, '$."source"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS measurereport_export_subject ON "measurereport" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS media_export_subject ON "media" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS medicationadministration_export_subject ON "medicationadministration" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS medicationadministration_export_performer_actor ON "medicationadministration" USING gin (jsonb_path_query_array(resource, '$."performer"."actor"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS medicationdispense_export_subject ON "medicationdispense" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS medicationdispense_export_receiver ON "medicationdispense" USING gin (jsonb_path_query_array(resource, '$."receiver"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS medicationrequest_export_subject ON "medicationrequest" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS medicationstatement_export_subject ON "medicationstatement" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS molecularsequence_export_patient ON "molecularsequence" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS nutritionorder_export_patient ON "nutritionorder" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS observation_export_subject ON "observation" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS observation_export_performer ON "observation" USING gin (jsonb_path_query_array(resource, '$."performer"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS person_export_link_target ON "person" USING gin (jsonb_path_query_array(resource, '$."link"."target"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS procedure_export_subject ON "procedure" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS procedure_export_performer_actor ON "procedure" USING gin (jsonb_path_query_array(resource, '$."performer"."actor"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS provenance_export_target ON "provenance" USING gin (jsonb_path_query_array(resource, '$."target"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS questionnaireresponse_export_subject ON "questionnaireresponse" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS questionnaireresponse_export_author ON "questionnaireresponse" USING gin (jsonb_path_query_array(resource, '$."author"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS relatedperson_export_patient ON "relatedperson" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS requestgroup_export_subject ON "requestgroup" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS requestgroup_export_action_participant ON "requestgroup" USING gin (jsonb_path_query_array(resource, '$."action"."participant"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS researchsubject_export_individual ON "researchsubject" USING gin (jsonb_path_query_array(resource, '$."individual"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS riskassessment_export_subject ON "riskassessment" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS schedule_export_actor ON "schedule" USING gin (jsonb_path_query_array(resource, '$."actor"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS servicerequest_export_subject ON "servicerequest" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS servicerequest_export_performer ON "servicerequest" USING gin (jsonb_path_query_array(resource, '$."performer"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS specimen_export_subject ON "specimen" USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS supplydelivery_export_patient ON "supplydelivery" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS supplyrequest_export_deliverto ON "supplyrequest" USING gin (jsonb_path_query_array(resource, '$."deliverTo"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+CREATE INDEX CONCURRENTLY IF NOT EXISTS visionprescription_export_patient ON "visionprescription" USING gin (jsonb_path_query_array(resource, '$."patient"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+```
+
+</details>
+
+### Check the query plan
+
+Run `EXPLAIN` with the filter that Aidbox generates and a real patient id:
+
+```sql
+EXPLAIN
+SELECT id
+FROM "observation" dump_rt
+WHERE jsonb_path_query_array(dump_rt.resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1"}'
+   OR jsonb_path_query_array(dump_rt.resource, '$."performer"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1"}';
+```
+
+With the indexes in place, the plan contains a bitmap index scan for each path:
+
+```text
+Bitmap Heap Scan on observation dump_rt
+  Recheck Cond: (...)
+  ->  BitmapOr
+        ->  Bitmap Index Scan on observation_export_subject
+              Index Cond: (...)
+        ->  Bitmap Index Scan on observation_export_performer
+              Index Cond: (...)
+```
+
+`Seq Scan on observation` in the plan means that a path has no index or that the index expression differs from the generated one. Repeat this check after you upgrade Aidbox.
+
 ## Consent-based patient filtering
 
 {% hint style="info" %}
