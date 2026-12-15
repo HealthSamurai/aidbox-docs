@@ -327,7 +327,7 @@ Use the `$everything` operation to retrieve all resources related to a patient:
 GET /fhir/Patient/123/$everything
 ```
 
-Aidbox returns the patient and the resources of the patient's compartment, such as Observations, Encounters, and Conditions, page by page. Follow the `next` link of each Bundle to get the next page.
+Aidbox returns the patient and the resources of the patient's compartment, such as Observations, Encounters, and Conditions, in one Bundle. For a patient with a lot of data, add `_count` to get the result page by page, and follow the `next` link of each Bundle.
 
 Learn more: [$everything on Patient](../api/rest-api/everything-on-patient.md)
 

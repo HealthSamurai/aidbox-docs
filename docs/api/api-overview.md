@@ -376,17 +376,17 @@ sequenceDiagram
     Aidbox->>+Database: Read Patient/123
     Database-->>-Aidbox: Patient resource
 
-    loop Resource types of the Patient compartment, until the page is full
+    loop Resource types of the Patient compartment
         Aidbox->>+Database: Search by the compartment parameters, such as Observation by subject or performer
         Database-->>-Aidbox: Resources of the type
     end
 
-    Aidbox-->>-Client: Bundle with a page of resources and a next link
+    Aidbox-->>-Client: Bundle with the patient and the resources
 ```
 
 The operation follows the [FHIR $everything specification](https://www.hl7.org/fhir/operation-patient-everything.html), which defines how to retrieve all resources related to a patient.
 
-Use `$everything` for patient summaries, care transitions, and patient data exports. The result holds the resources of the patient's compartment, page by page. A resource that the compartment doesn't include, such as a Practitioner that an Observation refers to, isn't in the result.
+Use `$everything` for patient summaries, care transitions, and patient data exports. The result holds the resources of the patient's compartment, in one Bundle or page by page with `_count`. A resource that the compartment doesn't include, such as a Practitioner that an Observation refers to, isn't in the result.
 
 See also:
 

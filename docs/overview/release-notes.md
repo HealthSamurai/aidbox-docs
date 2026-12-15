@@ -15,7 +15,7 @@ Work in progress: this section lists changes in the `edge` channel and grows unt
 **Features**
 
 * **[Filter audit events by client or user](../access-control/audit-and-logging.md#filter-by-client-or-user)**: destinations of the audit events topic accept the `agent` filter parameter with `eq` and `ne`. It matches the client id or the user identifier of the request: `"comparator": "ne"` with `"value": "migration"` drops the events of the `migration` client, and Aidbox skips building them.
-* **[`$everything` paging and filters](../api/rest-api/everything-on-patient.md#paging)**: `$everything` returns the result page by page. `_count` sets the number of resources in a Bundle across all resource types, and the `next` link with `_page_token` gives the next page. `_type` selects the resource types, and `start` and `end` select the resources by [care date](../api/rest-api/everything-on-patient.md#care-dates).
+* **[`$everything` paging and filters](../api/rest-api/everything-on-patient.md#paging)**: with `_count`, `$everything` returns the result page by page. `_count` sets the number of resources in a Bundle across all resource types, and the `next` link with `_page_token` gives the next page. The [`fhir.search.everything.require-pagination`](../reference/all-settings.md#fhir.search.everything.require-pagination) setting, `false` by default, makes `_count` mandatory. `_type` selects the resource types, and `start` and `end` select the resources by [care date](../api/rest-api/everything-on-patient.md#care-dates).
 
 **Bug fixes and improvements**
 
@@ -25,8 +25,9 @@ Work in progress: this section lists changes in the `edge` channel and grows unt
 
 **Changes and deprecations**
 
-* **BREAKING:** `_count` of `$everything` sets the number of resources in a Bundle across all resource types, and the default is [`fhir.search.default-params.count`](../reference/all-settings.md#fhir.search.default-params.count). Before, `_count`, `100` by default, limited each resource type, and the Bundle had no `next` link: a patient with 150 Observations got 100 of them. A client that reads only the first Bundle gets the first page now: follow the `next` link until a Bundle comes without one.
+* **BREAKING:** `_count` of `$everything` sets the number of resources in a Bundle across all resource types. Before, it limited each resource type, and the Bundle had no `next` link. A client that passes `_count` gets the first page now: follow the `next` link until a Bundle comes without one.
 * **BREAKING:** `$everything` answers `400` to an unknown resource type in `_type` and to a parameter other than `_type`, `start`, `end`, `_since`, `_count`, `_page_token`, `_timeout`, `_elements`, `_summary`, `_format`, and `_pretty`, such as `_include` or a search parameter. Before, Aidbox passed every parameter to the search of each resource type.
+* `$everything` without `_count` returns the whole result in one Bundle. Before, Aidbox returned at most [`fhir.search.default-params.count`](../reference/all-settings.md#fhir.search.default-params.count) resources of each type, `100` by default: a patient with 150 Observations got 100 of them. Responses for patients with a lot of data get larger: pass `_count` to read them page by page.
 * `$everything` returns the error of a failed search, such as a timeout, with no resources. Before, it returned `200` without the resource type whose search failed.
 
 ## November 2026 _`latest, 2611, LTS`_
