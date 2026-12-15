@@ -72,6 +72,16 @@ The module can function without volume mounts, but we recommend mounting a volum
 Surescripts posts its callbacks to the module's `POST /api/rx` endpoint.
 Make that endpoint reachable from Surescripts and from no one else.
 
+The module answers HTTP `503` with an empty body when it fails to process:
+
+* a `Verify` or `Error`
+* a `CancelRxResponse` whose content the module accepts
+
+The module answers a `CancelRxResponse` that it rejects for its content with an NCPDP `Error`.
+
+After an HTTP `503`, Surescripts is expected to deliver the callback again up to 3 times.
+If every delivery fails, the callback is lost, and the prescription does not get the result it carried.
+
 ## Create an Application
 
 {% hint style="warning" %}
