@@ -158,6 +158,162 @@ The module:
 
 See [Output semantics](#output-semantics) for append-only behaviour, at-least-once delivery, and the recommended read-time dedup query.
 
+## Azure Databricks
+
+Use `writeMode: managed-zerobus` with your Azure workspace URL, for example
+`https://adb-1234567890123456.0.azuredatabricks.net`. Set
+`databricksWorkspaceId` to the numeric workspace ID and `databricksRegion` to
+the Azure region, such as `eastus`. Aidbox selects the Zerobus domain from
+the workspace URL: `<workspace-id>.zerobus.<region>.azuredatabricks.net`.
+The OAuth M2M settings described in [Authentication](#authentication) apply.
+
+Create the target managed Delta table in your Azure Unity Catalog and grant
+the service principal `USE CATALOG`, `USE SCHEMA`, `SELECT`, and `MODIFY` on
+the relevant catalog, schema, and table. The principal also needs access to
+the SQL warehouse for schema checks at destination startup.
+
+## Automatic audit events
+
+Aidbox publishes new AuditEvent resources to the built-in
+[AuditEventsR4BALP topic](../security-access-control-tutorials/how-to-subscribe-to-audit-events.md).
+You can subscribe to it without creating a topic. Set `skipInitialExport` to
+`true` because the topic has no historical snapshot.
+
+This example sends read events to Azure Databricks. Use an Aidbox build and
+a Lakehouse module release that support Azure Zerobus and automatic audit
+events. The 2605.0 JAR in the AWS example predates this support.
+
+Set `BOX_DATABRICKS_DATA_LAKEHOUSE_CLIENT_ID` and
+`BOX_DATABRICKS_DATA_LAKEHOUSE_CLIENT_SECRET` on Aidbox and grant the
+[workspace permissions](#azure-databricks) to that service principal.
+
+### Create the audit table
+
+Replace `main.audit` with your catalog and schema. Create the timestamp
+column before you start the destination. If you let the module add it from
+the view, it can create a STRING column and Zerobus rejects the timestamp.
+
+```sql
+CREATE TABLE main.audit.events (
+  id STRING,
+  audit_event STRING,
+  event_recorded_at TIMESTAMP,
+  is_deleted INT
+) USING DELTA;
+```
+
+### Create and materialize the view
+
+Send this JSON to `PUT /fhir/ViewDefinition/audit-events`.
+
+```json
+{
+  "resourceType": "ViewDefinition",
+  "name": "audit_events",
+  "status": "active",
+  "resource": "AuditEvent",
+  "select": [{"column": [
+    {"name": "id", "path": "id", "type": "id"},
+    {"name": "audit_event", "path": "$this"},
+    {"name": "event_recorded_at", "path": "recorded", "type": "instant"}
+  ]}]
+}
+```
+
+Use a `STRING` column for the full JSON and a `TIMESTAMP` column for
+`event_recorded_at`. `$this` preserves the event's FHIR fields, including
+references such as `{"reference":"Patient/p1"}`. Nested selections also
+return FHIR values. The `viewDefinition` destination parameter identifies the
+view by its `name`.
+
+Send the following requests to Aidbox. Replace the workspace URL, ID,
+region, warehouse ID and table name with your values.
+
+```http
+POST /fhir/ViewDefinition/audit-events/$materialize
+Content-Type: application/json
+
+{
+  "resourceType": "Parameters",
+  "parameter": [{"name": "type", "valueCode": "view"}]
+}
+```
+
+### Subscribe to read events
+
+```http
+POST /fhir/AidboxTopicDestination
+Content-Type: application/json
+
+{
+  "resourceType": "AidboxTopicDestination",
+  "id": "audit-reads",
+  "meta": {
+    "profile": ["http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-dataLakehouseAtLeastOnceProfile"]
+  },
+  "kind": "data-lakehouse-at-least-once",
+  "topic": "http://health-samurai.io/fhir/core/StructureDefinition/AuditEventsR4BALP",
+  "filterBy": [{"filterParameter": "action", "comparator": "eq", "value": "R"}],
+  "parameter": [
+    {"name": "writeMode", "valueString": "managed-zerobus"},
+    {"name": "databricksWorkspaceUrl", "valueString": "https://adb-1234567890123456.0.azuredatabricks.net"},
+    {"name": "databricksWorkspaceId", "valueString": "1234567890123456"},
+    {"name": "databricksRegion", "valueString": "eastus"},
+    {"name": "databricksWarehouseId", "valueString": "0123456789abcdef"},
+    {"name": "tableName", "valueString": "main.audit.events"},
+    {"name": "viewDefinition", "valueString": "audit_events"},
+    {"name": "skipInitialExport", "valueBoolean": true},
+    {"name": "batchSize", "valueUnsignedInt": 10},
+    {"name": "sendIntervalMs", "valueUnsignedInt": 5000}
+  ]
+}
+```
+
+Remove `filterBy` to receive all actions. To check delivery, read an existing
+test patient with `GET /fhir/Patient/p1`. Substitute the same patient ID in
+the query and run it in Databricks after the next batch.
+
+```sql
+SELECT id, event_recorded_at, audit_event
+FROM main.audit.events
+WHERE contains(audit_event, '"Patient/p1"')
+  AND get_json_object(audit_event, '$.action') = 'R'
+ORDER BY event_recorded_at DESC
+LIMIT 1;
+```
+
+Check that the event refers to the patient you read and that its `recorded`
+value represents the same instant as `event_recorded_at`.
+
+### ViewDefinition expressions for this topic
+
+Use the JSON field names present in the FHIR AuditEvent:
+
+| To select | Use | Current limitation |
+| --- | --- | --- |
+| Full event | `$this` | Returns the full event as JSON text. |
+| Event ID | `id` or `getResourceKey()` | Both return the event ID. |
+| A reference string | `entity.what.reference` or `agent.who.reference` | `getReferenceKey()` is not supported, including its resource-type argument; it returns null for ordinary FHIR references. |
+| A choice value | Its typed JSON field, e.g. `extension('urn:example:flag').valueBoolean` | Do not use `value.ofType(boolean)`; it does not select `valueBoolean` and returns null. The same applies to other choice types: use `valueString`, `valueReference`, etc. as present in the event. |
+| Resource type | `resourceType` | Do not use `getResourceType()` for this topic. |
+| Audit timestamp | `recorded` | `getAidboxCts()` and `getAidboxTs()` do not provide audit timestamps. |
+| Storage status or transaction ID | No equivalent | `getAidboxStatus()` and `getAidboxTxid()` are not supported and cause query errors. |
+
+In a `where` clause or iteration filter, an unsupported function can also
+prevent Aidbox from materializing the view. Use topic filters to select audit
+actions, types and subtypes.
+
+## Row count during live delivery
+
+Use a view that produces **one row per event**. This limit applies to all
+topics. If `forEach`, `repeat` or `unionAll` produces several rows, the module
+sends the first row and drops the rest. If `where` excludes an event, the
+module can send a row with `is_deleted` and no projected values.
+
+A scalar column that selects several values can fail with a multiple-values
+error. To keep all entities and agents in an audit event, select `$this`
+and expand its arrays in Databricks.
+
 ## Schema evolution
 
 The module maps FHIR / ViewDefinition types to Databricks SQL types as follows:
@@ -188,13 +344,13 @@ The module only adds columns on its own. Column drops, renames, or narrowing typ
 ## Initial export
 
 {% hint style="warning" %}
-**Cloud support: AWS S3 only (today)** for the initial-export staging bucket (`s3://...` / `s3a://...`). GCS and Azure ADLS Gen2 are not supported for the staging path.
+**Initial-export staging supports AWS S3 only** (`s3://...` / `s3a://...`).
 {% endhint %}
 
 {% hint style="info" %}
 The same flow described below is also exposed standalone as a FHIR operation: [`$viewdefinition-export`](../../modules/sql-on-fhir/operation-viewdefinition-export.md). Use that operation when you want a one-shot snapshot of a ViewDefinition without standing up a continuous `AidboxTopicDestination`. {% endhint %}
 
-When you create a new destination without `skipInitialExport=true`, the module exports the **current state** of every row in `sof.<view>`.
+For resource topics with S3 staging, when you create a destination without `skipInitialExport=true`, the module exports the **current state** of every row in `sof.<view>`.
 
 - **Updates after destination creation** append a new row each (`POST` / `PUT` / `DELETE`), accumulating a full audit trail.
 - **Pre-existing history is not exported.** Initial export reads each resource's current row from `sof.<view>`, not from Aidbox's `_history` table. Run a one-off ETL from `_history` before you create the destination if you need older versions.
@@ -239,6 +395,8 @@ For large tables, set `initialExportChunkCount` to split the initial export into
 - **Initial export failure**: retries up to 3 times with `1s → 2s → 4s` backoff. After 3 failures, `initialExportStatus = failed`, the error surfaces via `$status`, live delivery continues unaffected, and recreating the destination kicks off a fresh attempt.
 
 ## Installation
+
+The following example covers AWS with S3 staging. For audit streaming on Azure, see [Automatic audit events](#automatic-audit-events).
 
 ### Prerequisites
 
@@ -745,12 +903,12 @@ databricks grants update external-location "$EXTERNAL_LOCATION_NAME" --json '{
 <tr><td><code>viewDefinition</code></td><td>string</td><td>The <code>name</code> field of the ViewDefinition resource (not <code>id</code>)</td></tr>
 <tr><td><code>batchSize</code></td><td>unsignedInt</td><td>Rows per worker tick / batch commit</td></tr>
 <tr><td><code>sendIntervalMs</code></td><td>unsignedInt</td><td>Max time between batched commits, in ms</td></tr>
-<tr><td><code>databricksWorkspaceUrl</code></td><td>string</td><td><code>https://&lt;workspace&gt;.cloud.databricks.com</code></td></tr>
+<tr><td><code>databricksWorkspaceUrl</code></td><td>string</td><td>Workspace URL: <code>https://&lt;workspace&gt;.cloud.databricks.com</code> (AWS) or <code>https://adb-&lt;id&gt;.&lt;n&gt;.azuredatabricks.net</code> (Azure)</td></tr>
 <tr><td><code>databricksWorkspaceId</code></td><td>string</td><td>Numeric workspace ID (e.g. <code>1234567890123456</code>). Composes the Zerobus REST endpoint host</td></tr>
-<tr><td><code>databricksRegion</code></td><td>string</td><td>Workspace AWS region (e.g. <code>us-east-1</code>). Composes the Zerobus REST endpoint host</td></tr>
+<tr><td><code>databricksRegion</code></td><td>string</td><td>Workspace cloud region: AWS (e.g. <code>us-east-1</code>) or Azure (e.g. <code>eastus</code>). The workspace URL determines the Zerobus endpoint domain</td></tr>
 <tr><td><code>tableName</code></td><td>string</td><td>Managed table full name: <code>catalog.schema.table</code></td></tr>
 <tr><td><code>databricksWarehouseId</code></td><td>string</td><td>SQL warehouse ID — used at bootstrap for schema sync + (if initial-export runs) the final <code>MERGE INTO</code>. No warm-warehouse traffic during live writes.</td></tr>
-<tr><td><code>awsRegion</code></td><td>string</td><td>AWS region of the staging bucket</td></tr>
+<tr><td><code>awsRegion</code></td><td>string</td><td>AWS region of the staging bucket. Required for S3 staging</td></tr>
 <tr><td><code>stagingTablePath</code></td><td>string</td><td><code>s3://bucket/path/</code> for the staging Delta table created during initial export (<strong>S3 only</strong> today). Required when <code>skipInitialExport</code> is not <code>true</code></td></tr>
 </tbody>
 </table>
@@ -783,7 +941,7 @@ databricks grants update external-location "$EXTERNAL_LOCATION_NAME" --json '{
 <tr><td><code>viewDefinition</code></td><td>string</td><td>The <code>name</code> field of the ViewDefinition resource (not <code>id</code>)</td></tr>
 <tr><td><code>batchSize</code></td><td>unsignedInt</td><td>Rows per worker tick / batch commit</td></tr>
 <tr><td><code>sendIntervalMs</code></td><td>unsignedInt</td><td>Max time between batched commits, in ms</td></tr>
-<tr><td><code>databricksWorkspaceUrl</code></td><td>string</td><td><code>https://&lt;workspace&gt;.cloud.databricks.com</code></td></tr>
+<tr><td><code>databricksWorkspaceUrl</code></td><td>string</td><td>Workspace URL: <code>https://&lt;workspace&gt;.cloud.databricks.com</code> (AWS) or <code>https://adb-&lt;id&gt;.&lt;n&gt;.azuredatabricks.net</code> (Azure)</td></tr>
 <tr><td><code>tableName</code></td><td>string</td><td>Managed table full name: <code>catalog.schema.table</code></td></tr>
 <tr><td><code>databricksWarehouseId</code></td><td>string</td><td>SQL warehouse ID</td></tr>
 <tr><td><code>awsRegion</code></td><td>string</td><td>AWS region of the staging bucket</td></tr>

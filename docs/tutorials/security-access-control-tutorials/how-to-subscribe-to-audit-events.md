@@ -373,6 +373,10 @@ The webhook from [Create a destination](#create-a-destination) receives the even
 * The `filterBy` of each destination applies to the `type`, `subtype`, `action`, and agent identifiers of the event. The `C,U,D` filter from [Filter audit events](#filter-audit-events) drops the read event above.
 * Aidbox returns `200` even when the topic has no destinations. It returns `422` when the body is not a `Parameters` resource, a parameter is missing, the resource is not an AuditEvent, or the topic is not the audit events topic.
 
+## Send audit events to a Delta table
+
+Subscribe the Data Lakehouse destination to this topic and set `skipInitialExport=true`. See [Automatic audit events](../subscriptions-tutorials/data-lakehouse-aidboxtopicdestination.md#automatic-audit-events) for a ViewDefinition example and expression limitations.
+
 ## Performance considerations
 
 Audit logging costs nothing while the topic has no destinations. With a destination, the cost grows with the number of events per request. Aidbox skips the events that no destination accepts, so [filters](#filter-audit-events) cut this cost.
