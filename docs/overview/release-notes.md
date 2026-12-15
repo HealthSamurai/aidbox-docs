@@ -16,18 +16,21 @@ Work in progress: this section lists changes in the `edge` channel and grows unt
 
 * **[Filter audit events by client or user](../access-control/audit-and-logging.md#filter-by-client-or-user)**: destinations of the audit events topic accept the `agent` filter parameter with `eq` and `ne`. It matches the client id or the user identifier of the request: `"comparator": "ne"` with `"value": "migration"` drops the events of the `migration` client, and Aidbox skips building them.
 * **[`$everything` paging and filters](../api/rest-api/everything-on-patient.md#paging)**: `$everything` returns the result page by page. `_count` sets the number of resources in a Bundle across all resource types, and the `next` link with `_page_token` gives the next page. `_type` selects the resource types, and `start` and `end` select the resources by [care date](../api/rest-api/everything-on-patient.md#care-dates).
+* **[Queued bulk export](../api/bulk-api/export.md)**: `$export` runs an export as tasks on the async task scheduler, one task per resource type, on any Aidbox instance connected to the database. A second export waits in a queue (before, Aidbox rejected it with `429`), an export continues after a restart without exporting the finished types again, and the status endpoint reports progress in the `X-Progress` header.
 
 **Bug fixes and improvements**
 
 * The [CapabilityStatement](../api/rest-api/other/capability-statement.md#software) now has `software`, with `name: Aidbox` and the running Aidbox version. FHIR clients that identify a server by `software.name` showed Aidbox as an unknown server. The TerminologyCapabilities from `GET /fhir/metadata?mode=terminology` carries the same `software` and passes `$validate`: before, it failed the `tcp-2` and `tcp-4` invariants and had an empty `codeSystem` array.
 * Fixed `$everything` and compartment search, such as `GET /fhir/Patient/<id>/Condition`, returning resources that refer to another resource type with the same id: for `Patient/123`, an Observation with the performer `Practitioner/123`. Aidbox matches a reference by type and id.
 * `$everything` writes one [AuditEvent](../access-control/audit-and-logging.md#audit-coverage) per request: `PatientQuery` with the patient for `Patient/<id>/$everything`, `Query` for other compartments. Before, it wrote none, and the organization API wrote one per internal search, with the internal query in `entity.description`.
+* Bulk `$export` to Azure uploads each file in 32 MiB blocks. Before, Aidbox held the whole file in memory and sent it in one request, which Azure limits to 5000 MiB.
 
 **Changes and deprecations**
 
 * **BREAKING:** `_count` of `$everything` sets the number of resources in a Bundle across all resource types, and the default is [`fhir.search.default-params.count`](../reference/all-settings.md#fhir.search.default-params.count). Before, `_count`, `100` by default, limited each resource type, and the Bundle had no `next` link: a patient with 150 Observations got 100 of them. A client that reads only the first Bundle gets the first page now: follow the `next` link until a Bundle comes without one.
 * **BREAKING:** `$everything` answers `400` to an unknown resource type in `_type` and to a parameter other than `_type`, `start`, `end`, `_since`, `_count`, `_page_token`, `_timeout`, `_elements`, `_summary`, `_format`, and `_pretty`, such as `_include` or a search parameter. Before, Aidbox passed every parameter to the search of each resource type.
 * `$everything` returns the error of a failed search, such as a timeout, with no resources. Before, it returned `200` without the resource type whose search failed.
+* An `$export` that runs while you upgrade to 2612 stays `in-progress`. Delete it with `DELETE /fhir/$export-status/<id>` and start it again.
 
 ## November 2026 _`latest, 2611, LTS`_
 
