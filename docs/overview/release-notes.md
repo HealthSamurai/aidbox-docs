@@ -15,7 +15,7 @@ Work in progress: this section lists changes in the `edge` channel and grows unt
 **Features**
 
 * **[Filter audit events by client or user](../access-control/audit-and-logging.md#filter-by-client-or-user)**: destinations of the audit events topic accept the `agent` filter parameter with `eq` and `ne`. It matches the client id or the user identifier of the request: `"comparator": "ne"` with `"value": "migration"` drops the events of the `migration` client, and Aidbox skips building them.
-* **[`$everything` paging and filters](../api/rest-api/everything-on-patient.md#paging)**: with `_count`, `$everything` returns the result page by page. `_count` sets the number of resources in a Bundle across all resource types, and the `next` link with `_page_token` gives the next page. The [`fhir.search.everything.require-pagination`](../reference/all-settings.md#fhir.search.everything.require-pagination) setting, `false` by default, makes `_count` mandatory. `_type` selects the resource types, and `start` and `end` select the resources by [care date](../api/rest-api/everything-on-patient.md#care-dates).
+* **[`$everything` paging and filters](../api/rest-api/everything-on-patient.md#paging)**: with `_count`, `$everything` returns the result page by page. `_count` sets the number of resources in a Bundle across all resource types, and the `next` link with `_page_token` gives the next page. The [`fhir.everything.max-count`](../reference/all-settings.md#fhir.everything.max-count) setting, with no value by default, sets the maximum `_count` and makes `_count` required. `_type` selects the resource types, and `start` and `end` select the resources by [care date](../api/rest-api/everything-on-patient.md#care-dates).
 
 **Bug fixes and improvements**
 

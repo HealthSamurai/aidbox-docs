@@ -28,7 +28,7 @@ The result holds the resources of the compartment only. A Practitioner or a Medi
 | `start` | Start of the care date range: a date or dateTime, such as `2026-01-31` or `2026-01-31T10:00:00Z`. See [Care dates](#care-dates). |
 | `end` | End of the care date range, in the same format as `start`. |
 | `_since` | Include resources updated after the specified timestamp. It applies to the patient too. |
-| `_count` | Number of resources in a Bundle, across all resource types. Without it, Aidbox returns the whole result in one Bundle. See [Paging](#paging). |
+| `_count` | Number of resources in a Bundle, across all resource types. Without it, Aidbox returns the whole result in one Bundle. Required when the server [limits the page size](#limit-the-page-size). |
 | `_page_token` | Position of the next page. Aidbox puts it into the `next` link of a Bundle. |
 | [`_timeout`](aidbox-search.md#timeout) | Timeout of every search inside the operation, in seconds. |
 | `_elements`, `_summary` | Apply to every resource in the result, as in a search. `_summary=count` isn't supported. |
@@ -76,15 +76,15 @@ The patient opens the result. The other resources follow in the order of the res
 Aidbox reads every page when you request it. If someone creates or deletes resources of the patient between your requests, a resource can come on two pages or on none.
 {% endhint %}
 
-### Require pagination
+### Limit the page size
 
-A patient with a lot of data makes a large Bundle, and Aidbox holds all of it in memory. To make clients read the result page by page, enable the [`fhir.search.everything.require-pagination`](../../reference/all-settings.md#fhir.search.everything.require-pagination) setting, `false` by default:
+A patient with a lot of data makes a large Bundle, and Aidbox holds all of it in memory. To limit the size of a Bundle, set [`fhir.everything.max-count`](../../reference/all-settings.md#fhir.everything.max-count) to the maximum number of resources in it:
 
 ```yaml
-BOX_FHIR_SEARCH_EVERYTHING_REQUIRE_PAGINATION: true
+BOX_FHIR_EVERYTHING_MAX_COUNT: 1000
 ```
 
-Aidbox then answers `400` to `$everything` without `_count`:
+When the setting has a value, `$everything` requires `_count`, and Aidbox lowers a `_count` over the maximum to the maximum. A request without `_count` gets `400`:
 
 ```json
 {
@@ -93,13 +93,13 @@ Aidbox then answers `400` to `$everything` without `_count`:
     {
       "severity": "fatal",
       "code": "invalid",
-      "diagnostics": "_count is required: this server does not allow $everything without pagination"
+      "diagnostics": "_count is required in $everything. The maximum is 1000"
     }
   ]
 }
 ```
 
-The setting doesn't limit the value of `_count`. The `next` links work as before.
+By default, the setting has no value: `_count` is optional and has no maximum.
 
 ## Care dates
 
@@ -113,7 +113,7 @@ Aidbox returns the patient and the resources of other types, such as Condition a
 
 | Status | When |
 |---|---|
-| `400` | An unsupported parameter, `_summary=count`, an unknown resource type in `_type`, an invalid `start`, `end`, or `_since`, a `_count` other than a positive integer, a missing `_count` when the server [requires pagination](#require-pagination), or a changed `_page_token` |
+| `400` | An unsupported parameter, `_summary=count`, an unknown resource type in `_type`, an invalid `start`, `end`, or `_since`, a `_count` other than a positive integer, a missing `_count` when [`fhir.everything.max-count`](#limit-the-page-size) is set, or a changed `_page_token` |
 | `404` | The patient doesn't exist |
 | `422` | An invalid `_timeout` |
 
