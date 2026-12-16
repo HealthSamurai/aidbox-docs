@@ -80,7 +80,7 @@ GET /fhir/AuditEvent?type=urn:app:aidbox:e-prescriptions%7Cepcs-sign&date=ge2026
 
 * `type`: `urn:app:aidbox:e-prescriptions|<code>`, with several codes separated by commas
 * `date`: the time the module recorded the event
-* `entity`: `MedicationRequest/<id>`, for the events of one prescription
+* `entity`: `MedicationRequest/<id>`, for the events of one prescription, or `Location/<id>`, for the events at one [location](#event-location)
 
 ## Event Fields
 
@@ -153,6 +153,61 @@ These details of the `MedicationRequest` entity describe the message:
 
 </details>
 
+On the `epcs-callback` of a `CancelRxResponse`, the `cancelRxResponseType` detail holds the pharmacy's decision: `approved` or `denied`.
+It tells a pharmacy's denial from a delivery error, and the module records it also when the response repeats an earlier one.
+
+## Event Location
+
+A prescription or transmission event references the `Location` it belongs to in `entity[]`.
+Here, the `Location` of a `PractitionerRole` is the one that the role references and that has a tag with the system `urn:app:aidbox:e-prescriptions:surescripts:providerDirectory`.
+
+The `Location` of each event:
+* `epcs-ready-to-sign`, `epcs-sign`, `epcs-create`, `epcs-alter`, `epcs-transmission-attempt`, and `epcs-transmission`: the `Location` of the event's `PractitionerRole`
+* `epcs-callback`: the `Location` of the message's first `epcs-transmission-attempt`
+* `epcs-timeout`:
+  * of a message the module sent: the `Location` of the message's first `epcs-transmission-attempt`
+  * of an incoming renewal or change request that expired unanswered: the current `Location` of the `PractitionerRole` the request is addressed to
+* `epcs-cancel`:
+  * a step that Surescripts reports in its response to the CancelRx: the `Location` of the event's `PractitionerRole`
+  * a step that a later Surescripts callback reports: the `Location` of the CancelRx's first `epcs-transmission-attempt`
+  * `replaced` by a controlled replacement: the `Location` of the replacement's first `epcs-transmission-attempt`
+  * `replaced` by a replacement that is not controlled: the current `Location` of the replacement's requester `PractitionerRole`
+
+The first `epcs-transmission-attempt` of a message is the one with the message's `surescriptsMessageId` and the lowest `transportCallNumber`.
+Its `Location` stays on the later events of the message when:
+* the message is resent from another `Location`
+* the role moves to another `Location` or loses it
+* the `Location` becomes `inactive`
+
+An event references no `Location` when the role has none, or when the message had none at its first send.
+
+### Retire a Location
+
+To retire a `Location`, set its `status` to `inactive`.
+Don't delete it, because after a deletion:
+* The events the module records later about messages sent from that `Location` name it with an identifier-only reference.
+  `AuditEvent?entity=Location/<id>` doesn't find them, and `AuditEvent?entity:identifier=urn:app:aidbox:e-prescriptions:aidbox-resource-id|<id>` does.
+* A pending renewal or change request can name the deleted `Location` in its prescriber role.
+  The module can then fail to save the pharmacy answers and timeouts that come later for it, and loses those answers.
+
+<details>
+
+<summary>Identifier-Only Location Reference</summary>
+
+```json
+{
+  "what": {
+    "type": "Location",
+    "identifier": {
+      "system": "urn:app:aidbox:e-prescriptions:aidbox-resource-id",
+      "value": "loc-11223"
+    }
+  }
+}
+```
+
+</details>
+
 ## EPCS Access Events
 
 * `epcs-access-admin-bootstrap`: a user [bootstraps the first administrator](access-management/bootstrap-the-first-administrator.md) at a location.
@@ -170,6 +225,10 @@ The `requestor: false` agents carry their part in `role[].coding[].code`:
 
 On failure, and for a permission the operation deleted, an entity names the resource in `what.display` instead of `what.reference`.
 The last entity's `detail[]` holds `permissionCode` and `action` (`grant` or `revoke`).
+
+The failure event of a call without an [acting user](access-management/configure-access-policies.md#acting-user) names only:
+* for a bootstrap or an access-change request creation: the body's `locationId`, when that `Location` exists
+* for an approval or a cancellation: the access-change request from the path, and the request's `Location` when the request exists
 
 <details>
 
