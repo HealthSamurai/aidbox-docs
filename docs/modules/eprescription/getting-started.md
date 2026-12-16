@@ -75,7 +75,7 @@ Make that endpoint reachable from Surescripts and from no one else.
 The module answers HTTP `503` with an empty body when it fails to process:
 
 * a `Verify` or `Error`
-* a `CancelRxResponse` whose content the module accepts
+* a `CancelRxResponse`, for a reason other than its content, such as an Aidbox error
 
 The module answers a `CancelRxResponse` that it rejects for its content with an NCPDP `Error`.
 
