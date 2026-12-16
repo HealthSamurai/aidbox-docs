@@ -8,14 +8,14 @@ The `$export` operation implements the [FHIR Bulk Data Export](https://hl7.org/f
 
 Aidbox supports three export levels: patient-level, group-level, and system-level. When you submit an export request, the server processes it asynchronously and returns a status URL. You can poll this URL to check when the export completes. Once finished, the status endpoint provides signed URLs to download the exported files from your configured cloud storage.
 
-Aidbox runs each export as background tasks on its task scheduler, one task per resource type. An export started while others run waits in a queue, and every Aidbox instance connected to the database picks up queued tasks. If an instance stops mid-export, Aidbox exports the resource type it was working on again 30 to 40 minutes later, on any running instance, and the export continues. Aidbox doesn't export the finished types again.
+Aidbox runs each export as background tasks on its task scheduler, one task per resource type. Each Aidbox instance connected to the database runs up to [`BOX_SCHEDULER_EXECUTORS`](../../reference/all-settings.md#scheduler-executors) tasks at once (default: 4), so several exports run in parallel. When every thread is busy, a new export waits in a queue, and the tasks of running and queued exports take turns, one resource type at a time. If an instance stops mid-export, Aidbox exports the resource type it was working on again 30 to 40 minutes later, on any running instance, and the export continues. Aidbox doesn't export the finished types again.
 
 {% hint style="info" %}
-Since version 2612. Earlier versions run one export at a time and reject a second one with `429 Too Many Requests`.
+Since version 2612. Earlier versions run one export at a time per instance and reject another one with `429 Too Many Requests`.
 {% endhint %}
 
 {% hint style="info" %}
-The [`BOX_SCHEDULER_EXECUTORS`](../../reference/all-settings.md#scheduler-executors) setting (default: 4) sets the number of scheduler threads. Exports share them with other async operations such as `$purge`, so while that many export tasks run, other async operations wait for a free thread. Raise the setting if you run several exports at once.
+Exports share the scheduler threads with other async operations such as `$purge`, so while every thread runs an export task, other async operations wait for a free thread. Raise `BOX_SCHEDULER_EXECUTORS` if you run several exports at once.
 {% endhint %}
 
 ## Cloud storage setup
@@ -376,7 +376,7 @@ GET /fhir/$export-status/<id>
 
 **Headers**
 
-* `X-Progress`: `queued` until the export starts, `in progress` while Aidbox exports the first resource type, then the type it exports, for example `exporting Observation (2 of 5)`
+* `X-Progress`: `queued` until the export starts, `in progress` while Aidbox exports the first resource type, then the current type, for example `exporting Observation (2 of 5)`. When every scheduler thread is busy, the task for the current type may still wait for a thread.
 * `Retry-After`: seconds to wait before polling again (`5`)
 {% endtab %}
 
