@@ -179,9 +179,8 @@ Aidbox publishes new AuditEvent resources to the built-in
 You can subscribe to it without creating a topic. Set `skipInitialExport` to
 `true` because the topic has no historical snapshot.
 
-This example sends read events to Azure Databricks. Use an Aidbox build and
-a Lakehouse module release that support Azure Zerobus and automatic audit
-events. The 2605.0 JAR in the AWS example predates this support.
+To send read events to Azure Databricks, use Aidbox **AIDBOX_VERSION_TBD**
+or later with `databricks-module-LAKEHOUSE_VERSION_TBD.jar`.
 
 Set `BOX_DATABRICKS_DATA_LAKEHOUSE_CLIENT_ID` and
 `BOX_DATABRICKS_DATA_LAKEHOUSE_CLIENT_SECRET` on Aidbox and grant the
@@ -400,7 +399,7 @@ The following example covers AWS with S3 staging. For audit streaming on Azure, 
 
 ### Prerequisites
 
-- Aidbox **2605** or newer ([install guide](../../getting-started/run-aidbox-locally.md))
+- Aidbox **AIDBOX_VERSION_TBD** or newer ([install guide](../../getting-started/run-aidbox-locally.md))
 - A Databricks workspace (Free Edition works for evaluation, paid for production)
 - The [Databricks CLI](https://docs.databricks.com/aws/en/dev-tools/cli/install) installed and authenticated locally. Every Databricks-side operation in the tutorial uses it.
 - An AWS account and **AWS CLI** authenticated locally with permission to create S3 buckets and IAM roles. Initial-export staging lives in an S3 bucket you own, and the IAM trust policy patch needs `iam:UpdateAssumeRolePolicy`.
@@ -455,7 +454,7 @@ export BOX_DATABRICKS_DATA_LAKEHOUSE_CLIENT_SECRET=<sp-client-secret>
 Download the published JAR to your project directory:
 
 ```sh
-curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-deltalake/databricks-module-2605.0.jar
+curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-deltalake/databricks-module-LAKEHOUSE_VERSION_TBD.jar
 ```
 
 {% endstep %}
@@ -469,7 +468,7 @@ Mount the JAR and point Aidbox at it via env vars:
 ```yaml
 aidbox:
   volumes:
-    - ./databricks-module-2605.0.jar:/databricks-module.jar
+    - ./databricks-module-LAKEHOUSE_VERSION_TBD.jar:/databricks-module.jar
     # ... other volumes ...
   environment:
     BOX_MODULE_LOAD: io.healthsamurai.databricks.core
