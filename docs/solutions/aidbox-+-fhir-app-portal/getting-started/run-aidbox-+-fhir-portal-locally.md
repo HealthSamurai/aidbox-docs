@@ -12,7 +12,7 @@ The compose below brings up the full stack in one command: PostgreSQL, two Aidbo
 ## Prerequisites
 
 * [Docker and Docker Compose](https://docs.docker.com/get-docker/) (Docker Compose v2.0 or later)
-* Two Aidbox licenses from the [Aidbox User Portal](https://aidbox.app), one per Aidbox instance in the compose:
+* Two Aidbox licenses from the [Aidbox User Portal](https://portal.health-samurai.io), one per Aidbox instance in the compose:
   * License for the `aidbox-admin` instance
   * License for the `aidbox-dev` instance
 

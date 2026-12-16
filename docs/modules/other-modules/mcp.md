@@ -48,7 +48,7 @@ The server does not expose MCP resources or prompts, but it answers the `resourc
 The easiest way to run Aidbox with MCP is use the runme command:
 
 ```bash
-curl -JO https://aidbox.app/runme/mcp && docker compose up
+curl -JO https://portal.health-samurai.io/runme/mcp && docker compose up
 ```
 
 You will get Aidbox with enabled MCP server and created `AccessPolicy` for it.

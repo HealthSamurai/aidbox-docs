@@ -21,7 +21,7 @@ mkdir aidbox && cd aidbox
 ### 2. Run Aidbox on Docker
 
 ```bash
-curl -JO https://aidbox.app/runme && docker compose up
+curl -JO https://portal.health-samurai.io/runme && docker compose up
 ```
 
 ### 3. Access Aidbox
@@ -31,7 +31,7 @@ Open in browser [http://localhost:8080/](http://localhost:8080/)
 ### 4. Activate your Aidbox instance
 
 * Using AidboxID AidboxID is a unique identifier within the Aidbox ecosystem used for product activation
-* Using Aidbox license Aidbox license can be issued on the [Aidbox user portal](https://aidbox.app/). More about Aidbox licenses [here](../../overview/aidbox-user-portal/licenses.md).
+* Using Aidbox license Aidbox license can be issued on the [Aidbox user portal](https://portal.health-samurai.io/). More about Aidbox licenses [here](../../overview/aidbox-user-portal/licenses.md).
 
 {% hint style="info" %}
 If you’re using an Aidbox license, you’ll be prompted for a username (or email) and password. Use the **admin** username and retrieve the password from the **AIDBOX\_ADMIN\_PASSWORD** environment variable in the `docker-compose.yaml` file. For security, Aidbox generates a unique password for each instance.

@@ -58,7 +58,7 @@ Objectives:
     ```shell
     cp .env.tpl .env
     ```
-2. Get a self-hosted Aidbox license from the [Aidbox Portal](https://aidbox.app/?utm_source=github\&utm_medium=readme\&utm_campaign=app-examples-repo).
+2. Get a self-hosted Aidbox license from the [Aidbox Portal](https://portal.health-samurai.io/?utm_source=github\&utm_medium=readme\&utm_campaign=app-examples-repo).
 3. Add the license key (`AIDBOX_LICENSE`) to the `.env` file.
 
 #### Run Aidbox, Kafka & Kafka UI
