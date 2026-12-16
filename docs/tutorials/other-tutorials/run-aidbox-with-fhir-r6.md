@@ -9,13 +9,13 @@ FHIR 6.0.0-ballot5 was published on **July 17, 2026**, introducing new resources
 ## Run in Sandbox
 
 1. Sign up or log in at [portal.health-samurai.io](https://portal.health-samurai.io)
-2. Go to your project
-3. Click "New Aidbox" to create a new instance
-4. Enter a name in the "License name" field
-5. Set hosting type to "Sandbox"
-6. Choose "Edge" as the Aidbox version
-7. Enter Instance URL.
-8. Set FHIR Version to "6.0.0-ballot5"
+2. Select your organization and open the "Resources" tab
+3. Click "New resource" to create a new instance
+4. Select "Aidbox" as the product and "Development" as the usage
+5. Set hosting to "Sandbox"
+6. Enter a name in the "Name" field
+7. Set FHIR version to "FHIR R6 (6.0.0-ballot5)"
+8. Click "Create"
 
 ## Run locally
 

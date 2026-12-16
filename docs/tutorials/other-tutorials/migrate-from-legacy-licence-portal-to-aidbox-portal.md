@@ -8,9 +8,9 @@ description: >-
 
 #### Register on the Aidbox User Portal
 
-The Aidbox User Portal allows you to create Aidbox licenses and manage all the licenses for your projects in one place. To sign up go to portal.health-samurai.io and follow the instructions.
+The Aidbox User Portal allows you to create Aidbox licenses and manage all the licenses of your organizations in one place. To sign up go to portal.health-samurai.io and follow the instructions.
 
-#### Create a project
+#### Create an organization
 
 {% content-ref url="../../overview/aidbox-user-portal/projects.md" %}
 [projects.md](../../overview/aidbox-user-portal/projects.md)
@@ -31,7 +31,7 @@ The difference between the legacy and new licenses is how they are initialized i
 
 Follow these steps to migrate to the new license:
 
-* On the User Portal choose a license you want to use and copy its credentials by clicking on the **License key** string.
+* On the User Portal open the license you want to use and click **Copy key**.
 * Stop your Aidbox instance
 * Remove the following section from the .env file:
 
