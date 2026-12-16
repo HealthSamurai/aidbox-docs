@@ -79,7 +79,9 @@ The module answers HTTP `503` with an empty body when it fails to process:
 
 The module answers a `CancelRxResponse` that it rejects for its content with an NCPDP `Error`.
 
-After an HTTP `503`, Surescripts is expected to deliver the callback again up to 3 times.
+If an unexpected error stops the processing of any callback, the module answers HTTP `500`.
+
+After an HTTP `503` or `500`, Surescripts is expected to deliver the callback again up to 3 times.
 If every delivery fails, the callback is lost, and the prescription does not get the result it carried.
 
 ## Create an Application
