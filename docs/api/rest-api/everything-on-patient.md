@@ -1,10 +1,10 @@
 ---
-description: Retrieve all FHIR resources related to a patient using the $everything operation, page by page, with type and care date filters.
+description: Retrieve all FHIR resources related to a patient using the $everything operation, in one Bundle or page by page, with type and care date filters.
 ---
 
 # $everything on Patient
 
-`$everything` returns the patient and the resources of the patient's compartment as a `searchset` Bundle, page by page:
+`$everything` returns the patient and the resources of the patient's compartment as one `searchset` Bundle, or page by page when you pass `_count`:
 
 ```http
 GET /fhir/Patient/[id]/$everything
@@ -28,7 +28,7 @@ The result holds the resources of the compartment only. A Practitioner or a Medi
 | `start` | Start of the care date range: a date or dateTime, such as `2026-01-31` or `2026-01-31T10:00:00Z`. See [Care dates](#care-dates). |
 | `end` | End of the care date range, in the same format as `start`. |
 | `_since` | Include resources updated after the specified timestamp. It applies to the patient too. |
-| `_count` | Number of resources in a Bundle, across all resource types. The default is [`fhir.search.default-params.count`](../../reference/all-settings.md#fhir.search.default-params.count), the maximum is `1000`. |
+| `_count` | Number of resources in a Bundle, across all resource types. Without it, Aidbox returns the whole result in one Bundle. Required when the server [limits the page size](#limit-the-page-size). |
 | `_page_token` | Position of the next page. Aidbox puts it into the `next` link of a Bundle. |
 | [`_timeout`](aidbox-search.md#timeout) | Timeout of every search inside the operation, in seconds. |
 | `_elements`, `_summary` | Apply to every resource in the result, as in a search. `_summary=count` isn't supported. |
@@ -38,7 +38,9 @@ Aidbox answers `400` to any other parameter, such as a search parameter or `_inc
 
 ## Paging
 
-A Bundle holds at most `_count` resources and has a `next` link while more resources remain. Follow the `next` link as it is until a Bundle comes without one:
+Without `_count`, Aidbox returns the whole result in one Bundle with no `next` link, as the [FHIR specification](https://hl7.org/fhir/R4/operation-patient-everything.html) describes.
+
+With `_count`, Aidbox returns the result page by page. A Bundle holds at most `_count` resources and has a `next` link while more resources remain. Follow the `next` link as it is until a Bundle comes without one:
 
 ```http
 GET /fhir/Patient/pt-1/$everything?_count=1
@@ -66,11 +68,38 @@ GET /fhir/Patient/pt-1/$everything?_count=1
 }
 ```
 
-The patient opens the first page. The other resources follow in the order of the resource types in the CompartmentDefinition, and Aidbox sorts the resources of each type by `id`. A Bundle has no `total`.
+A page can hold fewer than `_count` resources and still have a `next` link. Check for the `next` link, not for the number of resources, to find the last page.
+
+The patient opens the result. The other resources follow in the order of the resource types in the CompartmentDefinition, and Aidbox sorts the resources of each type by `id`. A Bundle has no `total`.
 
 {% hint style="info" %}
 Aidbox reads every page when you request it. If someone creates or deletes resources of the patient between your requests, a resource can come on two pages or on none.
 {% endhint %}
+
+### Limit the page size
+
+A patient with a lot of data makes a large Bundle, and Aidbox holds all of it in memory. To limit the size of a Bundle, set [`fhir.everything.max-count`](../../reference/all-settings.md#fhir.everything.max-count) to the maximum number of resources in it:
+
+```yaml
+BOX_FHIR_EVERYTHING_MAX_COUNT: 1000
+```
+
+When the setting has a value, `$everything` requires `_count`, and Aidbox lowers a `_count` over the maximum to the maximum. A request without `_count` gets `400`:
+
+```json
+{
+  "resourceType": "OperationOutcome",
+  "issue": [
+    {
+      "severity": "fatal",
+      "code": "invalid",
+      "diagnostics": "_count is required in $everything. The maximum is 1000"
+    }
+  ]
+}
+```
+
+By default, the setting has no value: `_count` is optional and has no maximum.
 
 ## Care dates
 
@@ -84,7 +113,7 @@ Aidbox returns the patient and the resources of other types, such as Condition a
 
 | Status | When |
 |---|---|
-| `400` | An unsupported parameter, `_summary=count`, an unknown resource type in `_type`, an invalid `start`, `end`, or `_since`, a `_count` other than a positive integer, or a changed `_page_token` |
+| `400` | An unsupported parameter, `_summary=count`, an unknown resource type in `_type`, an invalid `start`, `end`, or `_since`, a `_count` other than a positive integer, a missing `_count` when [`fhir.everything.max-count`](#limit-the-page-size) is set, or a changed `_page_token` |
 | `404` | The patient doesn't exist |
 | `422` | An invalid `_timeout` |
 
@@ -127,7 +156,7 @@ Aidbox runs every search of the operation through the organization's API, and th
 
 ## Audit
 
-`$everything` writes one AuditEvent per request, and a page is a request. The event is a search with the request URL as its query: `IHE.BasicAudit.PatientQuery` with the patient for `Patient/[id]/$everything` and `IHE.BasicAudit.Query` for other compartments. See [Audit coverage](../../access-control/audit-and-logging.md#audit-coverage).
+`$everything` writes one AuditEvent per request, and each page is a request. The event is a search with the request URL as its query: `IHE.BasicAudit.PatientQuery` with the patient for `Patient/[id]/$everything` and `IHE.BasicAudit.Query` for other compartments. See [Audit coverage](../../access-control/audit-and-logging.md#audit-coverage).
 
 ## Performance note
 
@@ -147,16 +176,16 @@ To find the slow search, run the search of a resource type with [\_explain](aidb
     - performer
 ```
 
-Aidbox searches the Observations of `pt-1` with:
+Without `_count`, Aidbox reads each resource type in searches of 1000 resources. It searches the Observations of `pt-1` with:
 
 ```http
-GET /fhir/Observation?_count=100&_page=1&_sort=_id&_total=none&_filter=subject eq 'Patient/pt-1' or performer eq 'Patient/pt-1'
+GET /fhir/Observation?_count=1000&_page=1&_sort=_id&_total=none&_filter=subject eq 'Patient/pt-1' or performer eq 'Patient/pt-1'
 ```
 
 Add `_explain=plan` to the same search to see the SQL and the PostgreSQL plan:
 
 ```http
-GET /fhir/Observation?_count=100&_page=1&_sort=_id&_total=none&_filter=subject eq 'Patient/pt-1' or performer eq 'Patient/pt-1'&_explain=plan
+GET /fhir/Observation?_count=1000&_page=1&_sort=_id&_total=none&_filter=subject eq 'Patient/pt-1' or performer eq 'Patient/pt-1'&_explain=plan
 ```
 
 ```yaml
@@ -166,7 +195,7 @@ query:
     OR "observation"."resource" @> ?) ORDER BY "observation"."id" ASC LIMIT ? OFFSET ?
   - '{"subject":{"resourceType":"Patient","id":"pt-1"}}'
   - '{"performer":[{"resourceType":"Patient","id":"pt-1"}]}'
-  - 100
+  - 1000
   - 0
 plan: >-
   <slow plan here>
