@@ -7,7 +7,7 @@ description: Test ePrescription callback webhooks for asynchronous message proce
 Visit the Message Tester section within Surescripts workbench. From there, you can manage templates and compose messages.&#x20;
 
 {% hint style="warning" %}
-When the module answers a callback with an HTTP error or the connection times out, Surescripts makes up to 3 additional delivery attempts with a delay of at least 1 minute, 5 minutes and then 10 minutes between each attempt.
+When the module answers a callback with an HTTP error or the connection times out, Surescripts is expected to make up to 3 additional delivery attempts with a delay of at least 1 minute, 5 minutes and then 10 minutes between each attempt.
 See [which callbacks the module answers with HTTP `503`](../getting-started.md#surescripts-callbacks).
 {% endhint %}
 
