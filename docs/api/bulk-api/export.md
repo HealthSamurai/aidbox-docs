@@ -8,7 +8,15 @@ The `$export` operation implements the [FHIR Bulk Data Export](https://hl7.org/f
 
 Aidbox supports three export levels: patient-level, group-level, and system-level. When you submit an export request, the server processes it asynchronously and returns a status URL. You can poll this URL to check when the export completes. Once finished, the status endpoint provides signed URLs to download the exported files from your configured cloud storage.
 
-Export operations run one at a time to prevent resource exhaustion. If you attempt to start a new export while another is in progress, the server returns a `429 Too Many Requests` error.
+Aidbox runs each export as background tasks on its task scheduler, one task per resource type. Each Aidbox instance connected to the database runs up to [`BOX_SCHEDULER_EXECUTORS`](../../reference/all-settings.md#scheduler-executors) tasks at once (default: 4), so several exports run in parallel. When every thread is busy, a new export waits in a queue, and the tasks of running and queued exports take turns, one resource type at a time. If an instance stops mid-export, Aidbox exports the resource type it was working on again 30 to 40 minutes later, on any running instance, and the export continues. Aidbox doesn't export the finished types again.
+
+{% hint style="info" %}
+Since version 2612. Earlier versions run one export at a time per instance and reject another one with `429 Too Many Requests`.
+{% endhint %}
+
+{% hint style="info" %}
+Exports share the scheduler threads with other async operations such as `$purge`, so while every thread runs an export task, other async operations wait for a free thread. Raise `BOX_SCHEDULER_EXECUTORS` if you run several exports at once.
+{% endhint %}
 
 ## Cloud storage setup
 
@@ -361,6 +369,17 @@ GET /fhir/$export-status/<id>
 ```
 {% endtab %}
 
+{% tab title="Response (in progress)" %}
+**Status**
+
+202 Accepted
+
+**Headers**
+
+* `X-Progress`: `queued` until the export starts, `in progress` while Aidbox exports the first resource type, then the current type, for example `exporting Observation (2 of 5)`. When every scheduler thread is busy, the task for the current type may still wait for a thread.
+* `Retry-After`: seconds to wait before polling again (`5`)
+{% endtab %}
+
 {% tab title="Response (completed)" %}
 **Status**
 
@@ -392,7 +411,7 @@ GET /fhir/$export-status/<id>
 {% endtab %}
 {% endtabs %}
 
-To cancel an active export, send a DELETE request to the status endpoint:
+To cancel an export, send a DELETE request to the status endpoint. Aidbox removes the export status at once, so polling it afterwards returns `404`. The resource type Aidbox exports at that moment still finishes uploading, files already uploaded stay in your storage, and Aidbox exports no further types. `POST /$async-operations/<id>/$cancel` cancels the export the same way.
 
 {% tabs %}
 {% tab title="Request" %}
@@ -439,6 +458,8 @@ Prefer: respond-async
 {% endtabs %}
 
 The status endpoint works the same way as patient-level export. Poll `/fhir/$export-status/<id>` to check progress, and send a DELETE request to cancel.
+
+Aidbox reads the Group's members once, when the export starts. Members added to or removed from the Group later don't change an export that is already running.
 
 ## System-level export
 
@@ -614,6 +635,8 @@ Consent resources must have:
 - `provision.type` = `permit` (for opt-in) or `deny` (for opt-out)
 - `provision.period` with `start` and `end` covering the current date
 - `meta.profile` matching `consentProfile` (if specified)
+
+Aidbox checks Consents once, when the export starts, so the current date is the export's start date. A Consent created or changed later doesn't affect an export that is already running.
 
 For **opt-in**, the Consent must also have `provision.actor` entries with:
 

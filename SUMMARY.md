@@ -139,7 +139,7 @@
 
 * [Licensing and Support](overview/licensing-and-support.md)
 * [Aidbox User Portal](overview/aidbox-user-portal/README.md)
-  * [Projects](overview/aidbox-user-portal/projects.md)
+  * [Organizations](overview/aidbox-user-portal/projects.md)
   * [Licenses](overview/aidbox-user-portal/licenses.md)
   * [Members](overview/aidbox-user-portal/members.md)
 * [Aidbox UI](overview/aidbox-ui/README.md)

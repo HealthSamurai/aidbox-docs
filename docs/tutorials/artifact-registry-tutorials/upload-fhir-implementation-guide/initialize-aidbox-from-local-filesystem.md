@@ -18,7 +18,7 @@ Run the following command to generate a docker compose file:
 
 ```bash
 mkdir -p aidbox && cd aidbox
-curl -JO https://aidbox.app/runme
+curl -JO https://portal.health-samurai.io/runme
 ```
 
 

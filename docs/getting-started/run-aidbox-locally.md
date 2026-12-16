@@ -23,7 +23,7 @@ mkdir aidbox && cd aidbox
 ### 2. Run Aidbox on Docker
 
 ```bash
-curl -JO https://aidbox.app/runme && docker compose up
+curl -JO https://portal.health-samurai.io/runme && docker compose up
 ```
 
 This command downloads the Aidbox script and starts Aidbox using Docker Compose.
@@ -36,7 +36,7 @@ Open in browser [http://localhost:8080/](http://localhost:8080)
 
 <figure><img src="../../assets/image.avif" alt="Aidbox activation screen"><figcaption></figcaption></figure>
 
-Click "Continue with Aidbox account" and create a free Aidbox account in [Aidbox user portal](https://aidbox.app/).
+Click "Continue with Aidbox account" and create a free Aidbox account in [Aidbox user portal](https://portal.health-samurai.io/).
 
 More about Aidbox licenses [here](../overview/aidbox-user-portal/licenses.md)
 

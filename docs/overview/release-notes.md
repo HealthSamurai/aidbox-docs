@@ -16,12 +16,14 @@ Work in progress: this section lists changes in the `edge` channel and grows unt
 
 * **[Filter audit events by client or user](../access-control/audit-and-logging.md#filter-by-client-or-user)**: destinations of the audit events topic accept the `agent` filter parameter with `eq` and `ne`. It matches the client id or the user identifier of the request: `"comparator": "ne"` with `"value": "migration"` drops the events of the `migration` client, and Aidbox skips building them.
 * **[`$everything` paging and filters](../api/rest-api/everything-on-patient.md#paging)**: with `_count`, `$everything` returns the result page by page. `_count` sets the number of resources in a Bundle across all resource types, and the `next` link with `_page_token` gives the next page. The [`fhir.everything.max-count`](../reference/all-settings.md#fhir.everything.max-count) setting, with no value by default, sets the maximum `_count` and makes `_count` required. `_type` selects the resource types, and `start` and `end` select the resources by [care date](../api/rest-api/everything-on-patient.md#care-dates).
+* **[Bulk export on the task scheduler](../api/bulk-api/export.md)**: `$export` runs an export as tasks on the async task scheduler, one task per resource type, on any Aidbox instance connected to the database. Several exports run in parallel, up to `BOX_SCHEDULER_EXECUTORS` tasks per instance, and further exports wait in a queue. Before, an instance ran one export and rejected another with `429`. If an instance stops, the export continues 30 to 40 minutes later without exporting the finished types again. The status endpoint reports progress in the `X-Progress` header.
 
 **Bug fixes and improvements**
 
 * The [CapabilityStatement](../api/rest-api/other/capability-statement.md#software) now has `software`, with `name: Aidbox` and the running Aidbox version. FHIR clients that identify a server by `software.name` showed Aidbox as an unknown server. The TerminologyCapabilities from `GET /fhir/metadata?mode=terminology` carries the same `software` and passes `$validate`: before, it failed the `tcp-2` and `tcp-4` invariants and had an empty `codeSystem` array.
 * Fixed `$everything` and compartment search, such as `GET /fhir/Patient/<id>/Condition`, returning resources that refer to another resource type with the same id: for `Patient/123`, an Observation with the performer `Practitioner/123`. Aidbox matches a reference by type and id.
 * `$everything` writes one [AuditEvent](../access-control/audit-and-logging.md#audit-coverage) per request: `PatientQuery` with the patient for `Patient/<id>/$everything`, `Query` for other compartments. Before, it wrote none, and the organization API wrote one per internal search, with the internal query in `entity.description`.
+* Bulk `$export` to Azure uploads each file in 32 MiB blocks. Before, Aidbox held the whole file in memory and sent it in one request, which Azure limits to 5000 MiB.
 
 **Changes and deprecations**
 
@@ -29,6 +31,8 @@ Work in progress: this section lists changes in the `edge` channel and grows unt
 * **BREAKING:** `$everything` answers `400` to an unknown resource type in `_type` and to a parameter other than `_type`, `start`, `end`, `_since`, `_count`, `_page_token`, `_timeout`, `_elements`, `_summary`, `_format`, and `_pretty`, such as `_include` or a search parameter. Before, Aidbox passed every parameter to the search of each resource type.
 * `$everything` without `_count` returns the whole result in one Bundle. Before, Aidbox returned at most [`fhir.search.default-params.count`](../reference/all-settings.md#fhir.search.default-params.count) resources of each type, `100` by default: a patient with 150 Observations got 100 of them. Responses for patients with a lot of data get larger: pass `_count` to read them page by page.
 * `$everything` returns the error of a failed search, such as a timeout, with no resources. Before, it returned `200` without the resource type whose search failed.
+* Bulk `$export` uploads files to S3 in 32 MiB parts instead of 100 MiB. S3 allows 10,000 parts, so the file of one resource type is limited to about 312 GiB, down from about 976 GiB.
+* An `$export` that runs while you upgrade to 2612 stays `in-progress`. Delete it with `DELETE /fhir/$export-status/<id>` and start it again.
 
 ## November 2026 _`latest, 2611, LTS`_
 
@@ -569,7 +573,7 @@ Work in progress: this section lists changes in the `edge` channel and grows unt
   * Added support for the `$translate` operation on `ConceptMap` resources in the Aidbox Terminology [module](../terminology-module/aidbox-terminology-module/capabilities.md).
   * [Instance name](../reference/all-settings.md#instance-name) and [instance id](../reference/all-settings.md#box-id) are now included in OTEL traces, logs, and metrics.
   * Enhanced validation for [FHIRSchema](../modules/profiling-and-validation/fhir-schema-validator/) resources.
-  * Added the ability to restart Cloud Sandbox directly from the [Aidbox portal](https://aidbox.app/).
+  * Added the ability to restart Cloud Sandbox directly from the [Aidbox portal](https://portal.health-samurai.io/).
   * Improvements in [`_filter`](../api/rest-api/fhir-search/searchparameter.md#filter) parameter processing.
   * Support Azure [user delegation](../file-storage/azure-blob-storage.md#user-delegation-sas-since-2508) for signed URLs.
   * Improved reliability in Aidbox App creation and IG loading via the [init bundle](../configuration/init-bundle.md).
@@ -1238,7 +1242,7 @@ Minor updates:
   * Supported log filtering via different appenders
   * Added [Authentication with AD FS](../tutorials/security-access-control-tutorials/microsoft-ad-fs.md) tutorial
 * Aidbox user portal
-  * Added option to specify [FHIR R5 configuration project](https://aidbox.app/ui/portal#/signin)
+  * Added option to specify [FHIR R5 configuration project](https://portal.health-samurai.io)
 * Ops
   * Added [AidboxDB automation with Crunchy Operator](../deprecated/deprecated/aidboxdb/ha-aidboxdb.md)
 * Aidbox Forms

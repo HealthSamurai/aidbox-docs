@@ -16,7 +16,7 @@ You can pass Touchstone FHIR 4.0.1 basic server test suite on self-hosted Aidbox
 
 ### Register a box in Aidbox User Portal
 
-1. Go to [https://aidbox.app](https://aidbox.app)
+1. Go to [https://portal.health-samurai.io](https://portal.health-samurai.io)
 2. Request a new license by clicking **+ License**
 3. Fill in required fields
 4. Choose `Sandbox` **hosting**

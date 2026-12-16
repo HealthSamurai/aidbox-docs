@@ -19,7 +19,7 @@ The guide helps you to explore the following Aidbox features:
 
 ## 1. Run Aidbox and set up Access Control
 
-Create your own Aidbox instance in [the Aidbox User Portal.](http://aidbox.app/)
+Create your own Aidbox instance in [the Aidbox User Portal.](https://portal.health-samurai.io/)
 
 Configure Access Control within the Aidbox UI using the integrated REST console (**APIs -> REST Console**). Utilize the provided code snippets to create the Client and Access Policy for the sample app.
 
