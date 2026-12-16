@@ -8,7 +8,7 @@ description: This article describes how to manage Aidbox licenses
 
 ### Create self-hosted license
 
-1. On the main navigation sidebar of the [portal](https://aidbox.app/ui/portal#/profile/settings), click on the _**project name**_
+1. On the main navigation sidebar of the [portal](https://portal.health-samurai.io), click on the _**project name**_
 2. On the menu that opens, click _**Assets**_
 3. In the upper right corner of the page, click _**New Aidbox**_
 4. Select the license type: _**Dev**_ or _**Prod**_
@@ -21,7 +21,7 @@ description: This article describes how to manage Aidbox licenses
 
 ### Create a hosted Aidbox instance
 
-1. On the main navigation sidebar of the [portal](https://aidbox.app/ui/portal#/profile/settings), click on the _**project name**_
+1. On the main navigation sidebar of the [portal](https://portal.health-samurai.io), click on the _**project name**_
 2. On the menu that opens, click _**Assets**_
 3. In the upper right corner of the page, click _**New Aidbox**_
 4. Select the license type: _**Dev**_ or _**Prod**_
@@ -42,7 +42,7 @@ description: This article describes how to manage Aidbox licenses
 
 ## Delete license
 
-1. On the main navigation sidebar of the [portal](https://aidbox.app/ui/portal#/profile/settings), click on the _**project name**_
+1. On the main navigation sidebar of the [portal](https://portal.health-samurai.io), click on the _**project name**_
 2. On the menu that opens, click _**Assets**_
 3. Click on a license in the list
 4. Information about the selected license will appear on the right side of the screen. Click _**Delete this License**_
@@ -56,7 +56,7 @@ To run queries present below, you can use some tool to run http requests (e.g. P
 
 ### Issue token
 
-To access the API, you have to issue a token, bound with the project, through the Aidbox [portal](https://aidbox.app/):
+To access the API, you have to issue a token, bound with the project, through the Aidbox [portal](https://portal.health-samurai.io/):
 
 1. On the main navigation sidebar, click on the _**project name**_.
 2. On the menu that opens, click _**Settings**_.
@@ -65,7 +65,7 @@ To access the API, you have to issue a token, bound with the project, through th
 ### Create license
 
 ```yaml
-POST https://aidbox.app/rpc
+POST https://portal.health-samurai.io/rpc
 content-type: text/yaml
 accept: text/yaml
 
@@ -85,7 +85,7 @@ There are two options for deleting a license:
 by **license id**
 
 ```yaml
-POST https://aidbox.app/rpc
+POST https://portal.health-samurai.io/rpc
 content-type: text/yaml
 accept: text/yaml
 
@@ -98,7 +98,7 @@ params:
 by **license string**
 
 ```yaml
-POST https://aidbox.app/rpc
+POST https://portal.health-samurai.io/rpc
 content-type: text/yaml
 accept: text/yaml
 
@@ -115,7 +115,7 @@ Retrieve license:
 by **license id**
 
 ```yaml
-POST https://aidbox.app/rpc
+POST https://portal.health-samurai.io/rpc
 content-type: text/yaml
 accept: text/yaml
 
@@ -128,7 +128,7 @@ params:
 by **license string**
 
 ```yaml
-POST https://aidbox.app/rpc
+POST https://portal.health-samurai.io/rpc
 content-type: text/yaml
 accept: text/yaml
 
@@ -143,7 +143,7 @@ params:
 Retrieve all licenses associated with a project.
 
 ```yaml
-POST https://aidbox.app/rpc
+POST https://portal.health-samurai.io/rpc
 content-type: text/yaml
 accept: text/yaml
 

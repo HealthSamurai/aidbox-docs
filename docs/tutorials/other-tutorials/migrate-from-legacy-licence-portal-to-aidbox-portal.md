@@ -8,7 +8,7 @@ description: >-
 
 #### Register on the Aidbox User Portal
 
-The Aidbox User Portal allows you to create Aidbox licenses and manage all the licenses for your projects in one place. To sign up go to aidbox.app and follow the instructions.
+The Aidbox User Portal allows you to create Aidbox licenses and manage all the licenses for your projects in one place. To sign up go to portal.health-samurai.io and follow the instructions.
 
 #### Create a project
 

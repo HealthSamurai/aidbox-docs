@@ -1,10 +1,10 @@
 ---
-description: Manage Aidbox licenses, projects, and team members in the centralized Aidbox User Portal at aidbox.app.
+description: Manage Aidbox licenses, projects, and team members in the centralized Aidbox User Portal at portal.health-samurai.io.
 ---
 
 # Aidbox User Portal
 
-[Aidbox user portal](https://aidbox.app/ui/portal#/signup) allows you to get an [Aidbox license](./licenses.md) and share it with other users.
+[Aidbox user portal](https://portal.health-samurai.io) allows you to get an [Aidbox license](./licenses.md) and share it with other users.
 
 {% cards %}
 {% card icon="key" title="Licenses management" href="licenses.md" %}

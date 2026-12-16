@@ -4,12 +4,12 @@ description: Get started with Aidbox Cloud Sandbox - create a free hosted FHIR s
 
 # Run Aidbox in Sandbox
 
-This quickstart guide explains how to run **Aidbox** in the [Aidbox Cloud Sandbox](https://aidbox.app). It will help you set up a hosted Aidbox instance with a **Development license** You will learn to get a hosted Aidbox instance with a Development license.
+This quickstart guide explains how to run **Aidbox** in the [Aidbox Cloud Sandbox](https://portal.health-samurai.io). It will help you set up a hosted Aidbox instance with a **Development license** You will learn to get a hosted Aidbox instance with a Development license.
 
 ## Sign up for the Aidbox portal
 
-- Go to the [Aidbox portal](https://aidbox.app).
-- [Create an account](https://aidbox.app/ui/portal#/signup) or [log in](https://aidbox.app/ui/portal#/signin) if you already have one.
+- Go to the [Aidbox portal](https://portal.health-samurai.io).
+- Create an account, or log in if you already have one.
 
 ## Create a managed Aidbox instance
 

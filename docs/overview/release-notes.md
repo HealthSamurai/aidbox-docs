@@ -572,7 +572,7 @@ Work in progress: this section lists changes in the `edge` channel and grows unt
   * Added support for the `$translate` operation on `ConceptMap` resources in the Aidbox Terminology [module](../terminology-module/aidbox-terminology-module/capabilities.md).
   * [Instance name](../reference/all-settings.md#instance-name) and [instance id](../reference/all-settings.md#box-id) are now included in OTEL traces, logs, and metrics.
   * Enhanced validation for [FHIRSchema](../modules/profiling-and-validation/fhir-schema-validator/) resources.
-  * Added the ability to restart Cloud Sandbox directly from the [Aidbox portal](https://aidbox.app/).
+  * Added the ability to restart Cloud Sandbox directly from the [Aidbox portal](https://portal.health-samurai.io/).
   * Improvements in [`_filter`](../api/rest-api/fhir-search/searchparameter.md#filter) parameter processing.
   * Support Azure [user delegation](../file-storage/azure-blob-storage.md#user-delegation-sas-since-2508) for signed URLs.
   * Improved reliability in Aidbox App creation and IG loading via the [init bundle](../configuration/init-bundle.md).
@@ -1241,7 +1241,7 @@ Minor updates:
   * Supported log filtering via different appenders
   * Added [Authentication with AD FS](../tutorials/security-access-control-tutorials/microsoft-ad-fs.md) tutorial
 * Aidbox user portal
-  * Added option to specify [FHIR R5 configuration project](https://aidbox.app/ui/portal#/signin)
+  * Added option to specify [FHIR R5 configuration project](https://portal.health-samurai.io)
 * Ops
   * Added [AidboxDB automation with Crunchy Operator](../deprecated/deprecated/aidboxdb/ha-aidboxdb.md)
 * Aidbox Forms

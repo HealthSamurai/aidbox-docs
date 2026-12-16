@@ -16,7 +16,7 @@ Aidbox successfully passes the Inferno SMART App Launch Test Kit STU1.
 {% hint style="info" %}
 Aidbox must be publicly available from the Internet in order to Inferno could reach Aidbox and run tests.\
 \
-• Run Aidbox on [Aidbox Portal](https://aidbox.app/)\
+• Run Aidbox on [Aidbox Portal](https://portal.health-samurai.io/)\
 • Run Aidbox [locally](../../../getting-started/run-aidbox-locally.md)
 {% endhint %}
 

@@ -8,7 +8,7 @@ FHIR 6.0.0-ballot5 was published on **July 17, 2026**, introducing new resources
 
 ## Run in Sandbox
 
-1. Sign up or log in at [aidbox.app](https://aidbox.app)
+1. Sign up or log in at [portal.health-samurai.io](https://portal.health-samurai.io)
 2. Go to your project
 3. Click "New Aidbox" to create a new instance
 4. Enter a name in the "License name" field
@@ -34,7 +34,7 @@ mkdir aidbox && cd aidbox
 2. Download the Aidbox setup script:
 
 ```bash
-curl -JO https://aidbox.app/runme/r6
+curl -JO https://portal.health-samurai.io/runme/r6
 ```
 
 3. Start Aidbox:

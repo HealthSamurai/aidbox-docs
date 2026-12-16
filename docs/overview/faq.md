@@ -24,7 +24,7 @@ Learn more: [Licensing and Support](licensing-and-support.md)
 
 ### How do I get an Aidbox license?
 
-Register at [aidbox.app](https://aidbox.app) to get a free development license.
+Register at [portal.health-samurai.io](https://portal.health-samurai.io) to get a free development license.
 
 ### How do I run Aidbox locally?
 
@@ -32,7 +32,7 @@ Make sure Docker & Docker Compose are installed, then run:
 
 ```bash
 mkdir aidbox && cd aidbox
-curl -JO https://aidbox.app/runme && docker compose up
+curl -JO https://portal.health-samurai.io/runme && docker compose up
 ```
 
 Open [http://localhost:8080](http://localhost:8080) and activate with your free Aidbox account.
@@ -1189,7 +1189,7 @@ Learn more:
 
 ### Does Health Samurai offer a managed Aidbox service?
 
-Yes, **Aidbox Cloud Sandbox** is available at [aidbox.app](https://aidbox.app):
+Yes, **Aidbox Cloud Sandbox** is available at [portal.health-samurai.io](https://portal.health-samurai.io):
 
 - Free development license (no PHI)
 - Hosted on Google Cloud Platform
