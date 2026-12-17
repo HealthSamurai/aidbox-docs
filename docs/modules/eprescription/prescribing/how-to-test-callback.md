@@ -7,7 +7,9 @@ description: Test ePrescription callback webhooks for asynchronous message proce
 Visit the Message Tester section within Surescripts workbench. From there, you can manage templates and compose messages.&#x20;
 
 {% hint style="warning" %}
-Surescripts makes up to 3 additional delivery attempts with a delay of at least 1 minute, 5 minutes and then 10 minutes between each attempt.
+If the module answers a callback with an HTTP error or the connection times out, Surescripts is expected to deliver the callback again up to 3 times.
+It waits at least 1 minute before the first redelivery, 5 minutes before the second, and 10 minutes before the third.
+See [which failures the module answers with an HTTP error](../getting-started.md#surescripts-callbacks).
 {% endhint %}
 
 Right now callback is supposed to be used for `NewRx` and `CancelRx` only.
