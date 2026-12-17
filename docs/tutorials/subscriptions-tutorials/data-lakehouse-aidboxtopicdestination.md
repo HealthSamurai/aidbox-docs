@@ -1,5 +1,5 @@
 ---
-description: Export FHIR resources to Databricks Unity Catalog managed Delta tables using SQL-on-FHIR ViewDefinitions.
+description: Export complete FHIR resources or selected fields to managed Delta tables in Databricks Unity Catalog.
 ---
 
 # Data Lakehouse AidboxTopicDestination
@@ -8,7 +8,7 @@ description: Export FHIR resources to Databricks Unity Catalog managed Delta tab
 This functionality is available starting from Aidbox version **2605**.
 {% endhint %}
 
-This page sets up an `AidboxTopicDestination` that streams FHIR resource changes into a Databricks Unity Catalog managed Delta table. Rows are flattened by a [ViewDefinition](../../modules/sql-on-fhir/defining-flat-views-with-view-definitions.md) so analytics consumers see columns, not nested FHIR JSON.
+This page sets up an `AidboxTopicDestination` that streams FHIR resource changes into a Databricks Unity Catalog managed Delta table. You can store complete FHIR JSON or select columns with a [ViewDefinition](../../modules/sql-on-fhir/defining-flat-views-with-view-definitions.md).
 
 ## Background
 
@@ -63,7 +63,7 @@ Unity Catalog tables come in two flavours:
 
 ## Overview
 
-The module exports FHIR resources from Aidbox to a Delta Lake table in a flattened format using [ViewDefinitions](../../modules/sql-on-fhir/defining-flat-views-with-view-definitions.md) (SQL-on-FHIR).
+Choose the [row format](#data-transformation) before you create the Delta table. A topic that covers several resource types requires the complete FHIR format.
 
 **Live (streaming) flow.** Aidbox enqueues every resource change in its topics PG queue. The sender batches and pushes them to Databricks via the chosen `writeMode`:
 
@@ -105,7 +105,9 @@ How writes show up in your Delta table, and how to query the result.
 
 ### Append-only
 
-The module writes every change to a FHIR resource as a **new row**. There are no in-place UPDATEs or DELETEs:
+The module appends a **new row** for each change. For complete FHIR resources,
+use `status` to distinguish creates, updates and deletes. With a ViewDefinition,
+the module adds `is_deleted` to each row.
 
 - **Create** → new row with `is_deleted = 0`
 - **Update** → new row with `is_deleted = 0` (old row remains)
@@ -126,7 +128,7 @@ Use [the read-time projection below](#querying-the-table) to collapse history to
 
 Aidbox persists messages in a PostgreSQL queue and retries them on failure. Both write modes have the same crash-between-commit-and-ack semantics:
 
-- Initial export is **idempotent** for both: the module stages rows in an external Delta, then `MERGE INTO target USING staging ON t.id = s.id WHEN NOT MATCHED THEN INSERT *`. A replay finds the existing rows in the target and inserts zero new ones.
+- For initial export, the module stages rows and inserts missing keys with `MERGE`. It matches complete resources on `(resource_type, id)` and ViewDefinition rows on `id`.
 - Live writes are **at-least-once** for both: the Zerobus REST endpoint has no offset or transaction id; the SQL `INSERT` path has the same constraint. Use the read-time dedup pattern below to collapse duplicates.
 
 ### Querying the table
@@ -143,9 +145,44 @@ SELECT * EXCEPT(rn) FROM (
 WHERE rn = 1 AND is_deleted = 0;
 ```
 
-This is one example, not the only approach. Wrap it in a Databricks SQL view if you reuse it, or skip it if your queries aggregate over history.
+For complete stored resources, use `PARTITION BY resource_type, id` and
+`WHERE rn = 1 AND status <> 'deleted'`. This keeps `Patient/123` and
+`Observation/123` separate.
 
 ## Data transformation
+
+### Complete FHIR resources
+
+Omit the `viewDefinition` parameter to send all resource types from a topic to
+one table. Create the table with these columns.
+
+```sql
+CREATE TABLE aidbox_export.fhir.resources (
+  id STRING,
+  txid BIGINT,
+  cts TIMESTAMP,
+  ts TIMESTAMP,
+  resource_type STRING,
+  status STRING,
+  resource STRING
+) USING DELTA;
+```
+
+The `resource` column holds the FHIR document as a JSON string. Use
+`(resource_type, id)` to identify a resource across changes. The `status`
+column records the operation (`created`, `updated` or `deleted`).
+
+For stored resources, `txid` is the version number, `cts` is the creation time
+and `ts` is the last update time. For automatic audit events, Aidbox leaves
+these three columns null. Read `recorded` from the JSON for the event time.
+
+### With a ViewDefinition
+
+Set `viewDefinition` to the view's `name`. Every trigger in the topic must
+match `ViewDefinition.resource`. A Patient view can cover several Patient
+triggers. Aidbox rejects a destination that pairs this view with a topic
+that also covers Observation. It also rejects adding an Observation trigger
+while the destination uses the Patient view.
 
 The module:
 
@@ -176,8 +213,16 @@ the SQL warehouse for schema checks at destination startup.
 
 Aidbox publishes new AuditEvent resources to the built-in
 [AuditEventsR4BALP topic](../security-access-control-tutorials/how-to-subscribe-to-audit-events.md).
-You can subscribe to it without creating a topic. Set `skipInitialExport` to
-`true` because the topic has no historical snapshot.
+You can subscribe to it without creating a topic. Set `skipInitialExport=true`
+to receive new events from the time you subscribe.
+
+An initial export reads stored AuditEvent resources. A subscription to read
+events can export stored write events if the view includes them. Aidbox
+does not replay past events from the topic.
+
+The example below selects columns with a view. To keep the whole AuditEvent,
+use the [complete resource table](#complete-fhir-resources), skip the view
+setup and omit `viewDefinition` from the destination.
 
 To send read events to Azure Databricks, use Aidbox **AIDBOX_VERSION_TBD**
 or later with `databricks-module-LAKEHOUSE_VERSION_TBD.jar`.
@@ -304,8 +349,8 @@ actions, types and subtypes.
 
 ## Row count during live delivery
 
-Use a view that produces **one row per event**. This limit applies to all
-topics. If `forEach`, `repeat` or `unionAll` produces several rows, the module
+If you use a ViewDefinition, choose one that produces **one row per event**.
+This limit applies to all topics with a view. If `forEach`, `repeat` or `unionAll` produces several rows, the module
 sends the first row and drops the rest. If `where` excludes an event, the
 module can send a row with `is_deleted` and no projected values.
 
@@ -349,10 +394,16 @@ The module only adds columns on its own. Column drops, renames, or narrowing typ
 {% hint style="info" %}
 The same flow described below is also exposed standalone as a FHIR operation: [`$viewdefinition-export`](../../modules/sql-on-fhir/operation-viewdefinition-export.md). Use that operation when you want a one-shot snapshot of a ViewDefinition without standing up a continuous `AidboxTopicDestination`. {% endhint %}
 
-For resource topics with S3 staging, when you create a destination without `skipInitialExport=true`, the module exports the **current state** of every row in `sof.<view>`.
+Set `skipInitialExport=true` to receive new events without a snapshot.
+Otherwise the module reads the current data when you create the destination.
+
+- With a ViewDefinition, the module exports every row in `sof.<view>`. Put any snapshot filter in the view.
+- Without a ViewDefinition, the module reads every current row for each distinct resource type in the topic. The snapshot fails if a type has no database table. For a topic or destination scoped to an organization, set `skipInitialExport=true` to avoid a full-table export.
+
+Topic criteria and destination filters apply to live events. They do not limit the snapshot.
 
 - **Updates after destination creation** append a new row each (`POST` / `PUT` / `DELETE`), accumulating a full audit trail.
-- **Pre-existing history is not exported.** Initial export reads each resource's current row from `sof.<view>`, not from Aidbox's `_history` table. Run a one-off ETL from `_history` before you create the destination if you need older versions.
+- **Pre-existing history is not exported.** Run a one-off ETL from `_history` before you create the destination if you need older versions.
 
 ### How it works
 
@@ -378,7 +429,7 @@ Relevant fields during initial export:
 - `initialExportProgress_rowsSent`: running row count.
 - `initialExportError`: error message when `initialExportStatus=failed`.
 
-On failure the module retries up to 3 times with exponential backoff (1s → 2s → 4s). The `MERGE INTO ... ON t.id = s.id WHEN NOT MATCHED THEN INSERT *` is idempotent on `id`, so a retry after a lost ack inserts zero new rows.
+On failure the module retries up to 3 times with exponential backoff (1s → 2s → 4s). On retry, `MERGE` skips keys that the target table already contains.
 
 The continuous worker starts polling the PG queue right after destination creation, in parallel with initial export. Initial-export and live writes are not serialized. The MERGE keys on `id`, so a continuous-stream row inserted before initial-export catches up gets skipped by the eventual MERGE pass (idempotent).
 
@@ -739,7 +790,7 @@ databricks api post /api/2.0/sql/statements --json "$(jq -n \
 
 #### Create the managed Delta target table
 
-Columns must match the ViewDefinition, plus a mandatory `is_deleted INT` (see [Output semantics](#output-semantics)). For the FHIR → SQL type mapping, see [Schema evolution](#schema-evolution).
+This example uses a ViewDefinition. Match its columns and add `is_deleted INT` (see [Output semantics](#output-semantics)). For the FHIR → SQL type mapping, see [Schema evolution](#schema-evolution).
 
 ```sh
 databricks api post /api/2.0/sql/statements --json "$(jq -n \
@@ -899,7 +950,6 @@ databricks grants update external-location "$EXTERNAL_LOCATION_NAME" --json '{
 <tr><th width="230">Parameter</th><th width="110">Type</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>viewDefinition</code></td><td>string</td><td>The <code>name</code> field of the ViewDefinition resource (not <code>id</code>)</td></tr>
 <tr><td><code>batchSize</code></td><td>unsignedInt</td><td>Rows per worker tick / batch commit</td></tr>
 <tr><td><code>sendIntervalMs</code></td><td>unsignedInt</td><td>Max time between batched commits, in ms</td></tr>
 <tr><td><code>databricksWorkspaceUrl</code></td><td>string</td><td>Workspace URL: <code>https://&lt;workspace&gt;.cloud.databricks.com</code> (AWS) or <code>https://adb-&lt;id&gt;.&lt;n&gt;.azuredatabricks.net</code> (Azure)</td></tr>
@@ -919,6 +969,7 @@ databricks grants update external-location "$EXTERNAL_LOCATION_NAME" --json '{
 <tr><th width="230">Parameter</th><th width="110">Type</th><th>Description</th></tr>
 </thead>
 <tbody>
+<tr><td><code>viewDefinition</code></td><td>string</td><td>ViewDefinition <code>name</code>. All topic triggers must match its resource type. Omit to export complete FHIR resources.</td></tr>
 <tr><td><code>writeMode</code></td><td>string</td><td><code>managed-zerobus</code> (default) or <code>managed-sql</code>. Omit to get <code>managed-zerobus</code></td></tr>
 <tr><td><code>skipInitialExport</code></td><td>boolean</td><td>Skip initial export of existing data (default: <code>false</code>)</td></tr>
 <tr><td><code>targetFileSizeMb</code></td><td>unsignedInt</td><td>Parquet target size during initial export (default: <code>128</code>)</td></tr>
@@ -937,7 +988,6 @@ databricks grants update external-location "$EXTERNAL_LOCATION_NAME" --json '{
 </thead>
 <tbody>
 <tr><td><code>writeMode</code></td><td>string</td><td>Must be <code>managed-sql</code> (otherwise the default <code>managed-zerobus</code> path is used)</td></tr>
-<tr><td><code>viewDefinition</code></td><td>string</td><td>The <code>name</code> field of the ViewDefinition resource (not <code>id</code>)</td></tr>
 <tr><td><code>batchSize</code></td><td>unsignedInt</td><td>Rows per worker tick / batch commit</td></tr>
 <tr><td><code>sendIntervalMs</code></td><td>unsignedInt</td><td>Max time between batched commits, in ms</td></tr>
 <tr><td><code>databricksWorkspaceUrl</code></td><td>string</td><td>Workspace URL: <code>https://&lt;workspace&gt;.cloud.databricks.com</code> (AWS) or <code>https://adb-&lt;id&gt;.&lt;n&gt;.azuredatabricks.net</code> (Azure)</td></tr>
@@ -955,6 +1005,7 @@ databricks grants update external-location "$EXTERNAL_LOCATION_NAME" --json '{
 <tr><th width="230">Parameter</th><th width="110">Type</th><th>Description</th></tr>
 </thead>
 <tbody>
+<tr><td><code>viewDefinition</code></td><td>string</td><td>ViewDefinition <code>name</code>. All topic triggers must match its resource type. Omit to export complete FHIR resources.</td></tr>
 <tr><td><code>skipInitialExport</code></td><td>boolean</td><td>Skip initial export of existing data (default: <code>false</code>)</td></tr>
 <tr><td><code>targetFileSizeMb</code></td><td>unsignedInt</td><td>Parquet target size during initial export (default: <code>128</code>)</td></tr>
 <tr><td><code>initialExportChunkCount</code></td><td>unsignedInt</td><td>Cluster-wide number of parallel chunks for hash-partitioned initial export (default <code>1</code> — sequential). See <a href="#large-scale-initial-export">Large-scale initial export</a> for sizing.</td></tr>
