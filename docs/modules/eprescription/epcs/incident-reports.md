@@ -29,9 +29,12 @@ The module generates it within about an hour after the day ends.
 Periods other than 24 hours:
 
 * A day with a daylight saving time change: 23 or 25 hours.
-* The first report after you change `REPORTS_TIMEZONE`: from the end of the previous report to the end of its day in the new time zone.
+* The first report after you change `REPORTS_TIMEZONE`: from the end of the previous report to the end of its own date in the new time zone.
 
-A location's first report is for the day of the earliest grant among its current EPCS access permissions, or for the day the module first ran the incident report task if that is later.
+A location's first report is for the later of these days:
+
+* the day of the earliest grant among the location's current EPCS access permissions
+* the day the module first ran the [report task](#watch-the-report-task)
 
 ## Access Policy
 
@@ -83,8 +86,12 @@ Query parameters:
 
 </details>
 
-`rows` has one row per date, newest first, from the location's earliest report to the latest day that has ended.
-After you change `REPORTS_TIMEZONE` to a zone further west, the rows run to the location's latest report when its date is later.
+`rows` has one row per date, newest first, from the location's earliest report to the later of:
+
+* the latest day that has ended
+* the date of the location's latest report, which can be later after you change `REPORTS_TIMEZONE` to a zone further west
+
+`from` and `to` narrow these dates.
 `total` counts the rows on all pages.
 A location without a report has no rows.
 
@@ -100,11 +107,11 @@ Row `status`:
 <summary>Error Responses</summary>
 
 * `403`: the request has no acting user, or the acting user is not an administrator or an approver at the location.
-  The module also returns it for a `Location` that has no reports.
+  The module checks this before it looks for reports, so a caller without access gets `403` also for a `Location` that has no reports.
 * `422`, in any of these cases:
   * `from` or `to` is not a date written as `YYYY-MM-DD`
   * `from` is after `to`
-  * `page` is not a whole number from `1`
+  * `page` is not a whole number of `1` or more
   * `count` is not a whole number from `1` to `366`
 
 </details>
@@ -123,7 +130,7 @@ The route returns the report as the module stored it and never generates one.
 
 ### JSON Response
 
-Read the JSON from your programs.
+Without `format`, or with `format=json`, `200 OK` returns the report JSON for your programs to read.
 
 <details>
 
@@ -224,7 +231,8 @@ Entry fields, each present only when the event has it:
   The `name` of a prescription is its medication's name.
 * `accessChange`, on an EPCS access event:
   * `permissionCode` and `action` (`grant` or `revoke`)
-  * `targetUser`, `requester`, and `approver`: the event's agents with these [roles](audit-events.md#epcs-access-events)
+  * `targetUser`, `requester`, and `approver`: the event's agents with these [roles](audit-events.md#epcs-access-events).
+    The `id` of `targetUser` and `requester` is a `User` id, and the `id` of `approver` is a `Practitioner` id.
   * `accessChangeRequestId`
   * `secondPersonApprovalSkipReason`: why the module changed the access without a second person's approval
 
@@ -267,17 +275,23 @@ AuditEvent ID,Recorded,Event code,Event system,Event display,Outcome,Outcome des
 </details>
 
 The `Initiator ID` cell of an agent that is neither a `User` nor a `Practitioner` holds its `who.reference`.
-A cell whose text starts with `=`, `+`, `-`, `@`, their full-width forms, a tab, a carriage return, or a line feed gets a leading `'`, so that a spreadsheet shows the text instead of running it as a formula.
 The `Access-change request name` column is always empty.
+
+To keep a spreadsheet from running a cell as a formula, the module adds a leading `'` to a cell whose text starts with:
+
+* `=`, `+`, `-`, or `@`, or their full-width forms
+* a tab, a carriage return, or a line feed
 
 <details>
 
 <summary>Error Responses</summary>
 
 * `403`: the request has no acting user, or the acting user is not an administrator or an approver at the location.
-  The module also returns it for a `Location` that has no reports.
+  The module checks this before it looks for reports, so a caller without access gets `403` also for a `Location` that has no reports.
 * `404`: the module has no report of the location for that date.
-* `422`: the date is not a date written as `YYYY-MM-DD`, or `format` is neither `json` nor `csv`.
+* `422`, in any of these cases:
+  * the date in the path is not written as `YYYY-MM-DD`
+  * `format` is neither `json` nor `csv`
 
 </details>
 
@@ -308,6 +322,8 @@ The date and time, the type, the person who acted, and the outcome are the field
 A marked event puts its text, and the names of the people and patients it references, into a report.
 Let only systems you trust create `AuditEvent` resources.
 {% endhint %}
+
+A refused sign-in:
 
 ```json
 {
