@@ -375,7 +375,10 @@ The webhook from [Create a destination](#create-a-destination) receives the even
 
 ## Send audit events to a Delta table
 
-Subscribe the Data Lakehouse destination to this topic and set `skipInitialExport=true`. See [Automatic audit events](../subscriptions-tutorials/data-lakehouse-aidboxtopicdestination.md#automatic-audit-events) for a ViewDefinition example and expression limitations.
+Use the Data Lakehouse destination with `managed-zerobus` and
+`skipInitialExport=true` to [stream complete audit events to Azure Databricks](../subscriptions-tutorials/data-lakehouse-aidboxtopicdestination.md#stream-complete-audit-events-to-azure-databricks).
+Omit `viewDefinition` to keep the full JSON. To project selected fields, see
+[ViewDefinition expressions for this topic](../subscriptions-tutorials/data-lakehouse-aidboxtopicdestination.md#viewdefinition-expressions-for-this-topic).
 
 ## Performance considerations
 

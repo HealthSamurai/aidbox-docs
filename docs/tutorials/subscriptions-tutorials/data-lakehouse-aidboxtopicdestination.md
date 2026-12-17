@@ -63,7 +63,7 @@ Unity Catalog tables come in two flavours:
 
 ## Overview
 
-Choose the [row format](#data-transformation) before you create the Delta table. A topic that covers several resource types requires the complete FHIR format.
+Choose the [row format](#data-transformation) before you create the Delta table. To send all resource types from a topic to one table, omit `viewDefinition`. A view selects one resource type.
 
 **Live (streaming) flow.** Aidbox enqueues every resource change in its topics PG queue. The sender batches and pushes them to Databricks via the chosen `writeMode`:
 
@@ -152,12 +152,13 @@ For complete stored resources, use `PARTITION BY resource_type, id` and
 ## Data transformation
 
 Omit `content` or set it to `full-resource`. Lakehouse rejects `id-only` and
-`empty` because both output formats need the resource.
+`empty` to avoid exporting fields you asked to exclude.
 
 ### Complete FHIR resources
 
 Omit `viewDefinition` and set `skipInitialExport=true` to stream new events
-for all resource types in a topic to one table. Create the table with these columns.
+for all resource types in a topic to one table. For `managed-zerobus`, create
+the table with these columns.
 
 ```sql
 CREATE TABLE aidbox_export.fhir.resources (
@@ -167,29 +168,31 @@ CREATE TABLE aidbox_export.fhir.resources (
   ts TIMESTAMP,
   resource_type STRING,
   status STRING,
-  resource STRING
+  resource VARIANT
 ) USING DELTA;
 ```
 
-The `resource` column holds the FHIR document as a JSON string. Use
-`(resource_type, id)` to identify a resource across changes. The `status`
+The `resource` column holds the complete FHIR document. For `managed-sql`,
+define this column as `STRING` instead.
+
+Use `(resource_type, id)` to identify a resource across changes. The `status`
 column records the operation (`created`, `updated` or `deleted`).
 
 For stored resources, `txid` is the version number, `cts` is the creation time
 and `ts` is the last update time. For automatic audit events, Aidbox leaves
-these three columns null. Read `recorded` from the JSON for the event time.
+these three columns null. Read `resource.recorded` from the JSON for the event time.
+The `status` column describes the creation of the event. Use `AuditEvent.action`
+to distinguish a read from an update.
 
 ### With a ViewDefinition
 
-Set `viewDefinition` to the `name` of one view. When you create a destination,
-at least one topic trigger must match `ViewDefinition.resource`. The destination
-exports only events of that type. You can check the number of skipped events
-in [`$status`](#status-endpoint).
+Set `viewDefinition` to the `name` of one view. For live delivery, the
+destination exports events that match `ViewDefinition.resource` and skips
+other resource types. Check `messagesSkipped` in [`$status`](#status-endpoint).
 
-For example, if a topic covers Patient and Observation, a Patient view exports
-only Patient events. To export Observations to a separate table, create a
-second destination on the same topic with an Observation view. Aidbox rejects
-a Patient view if the topic has no Patient trigger.
+For example, a Patient view on a topic with Patient and Observation triggers
+exports Patient events. If the topic has no Patient trigger, the destination
+can start but will export no live events.
 
 The module:
 
@@ -211,6 +214,9 @@ the Azure region, such as `eastus`. Aidbox selects the Zerobus domain from
 the workspace URL: `<workspace-id>.zerobus.<region>.azuredatabricks.net`.
 The OAuth M2M settings described in [Authentication](#authentication) apply.
 
+For `managed-zerobus`, use the workspace URL under `*.azuredatabricks.net`
+or `*.cloud.databricks.com`. Aidbox rejects other hostnames.
+
 Create the target managed Delta table in your Azure Unity Catalog and grant
 the service principal `USE CATALOG`, `USE SCHEMA`, `SELECT`, and `MODIFY` on
 the relevant catalog, schema, and table. The principal also needs access to
@@ -220,21 +226,78 @@ the SQL warehouse for schema checks at destination startup.
 
 Aidbox publishes new AuditEvent resources to the built-in
 [AuditEventsR4BALP topic](../security-access-control-tutorials/how-to-subscribe-to-audit-events.md).
-Subscribe directly to this topic and set `skipInitialExport=true`, even when
-you use a ViewDefinition. Aidbox sends new audit events as they occur.
+The examples below set `skipInitialExport=true` to stream new audit events.
 
-The example below selects columns with a view. To keep the whole AuditEvent,
-use the [complete resource table](#complete-fhir-resources), skip the view
-setup and omit `viewDefinition` from the destination.
-
-To send read events to Azure Databricks, use Aidbox **AIDBOX_VERSION_TBD**
-or later with `databricks-module-LAKEHOUSE_VERSION_TBD.jar`.
-
-Set `BOX_DATABRICKS_DATA_LAKEHOUSE_CLIENT_ID` and
+Use Aidbox **AIDBOX_VERSION_TBD** or later with
+`databricks-module-LAKEHOUSE_VERSION_TBD.jar`. Set
+`BOX_DATABRICKS_DATA_LAKEHOUSE_CLIENT_ID` and
 `BOX_DATABRICKS_DATA_LAKEHOUSE_CLIENT_SECRET` on Aidbox and grant the
 [workspace permissions](#azure-databricks) to that service principal.
 
-### Create the audit table
+### Stream complete audit events to Azure Databricks
+
+Create a managed Delta table in your catalog and schema. This example uses
+`main.audit.raw_events`. You can query the complete event in Databricks
+without creating a ViewDefinition in Aidbox.
+
+```sql
+CREATE TABLE main.audit.raw_events (
+  id STRING,
+  txid BIGINT,
+  cts TIMESTAMP,
+  ts TIMESTAMP,
+  resource_type STRING,
+  status STRING,
+  resource VARIANT
+) USING DELTA;
+```
+
+Replace the workspace URL, workspace ID, region, warehouse ID and table name
+with your values. This subscription receives all actions on the audit topic.
+
+```http
+POST /fhir/AidboxTopicDestination
+Content-Type: application/json
+
+{
+  "resourceType": "AidboxTopicDestination",
+  "id": "audit-stream",
+  "meta": {
+    "profile": ["http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-dataLakehouseAtLeastOnceProfile"]
+  },
+  "kind": "data-lakehouse-at-least-once",
+  "topic": "http://health-samurai.io/fhir/core/StructureDefinition/AuditEventsR4BALP",
+  "parameter": [
+    {"name": "writeMode", "valueString": "managed-zerobus"},
+    {"name": "databricksWorkspaceUrl", "valueString": "https://adb-1234567890123456.0.azuredatabricks.net"},
+    {"name": "databricksWorkspaceId", "valueString": "1234567890123456"},
+    {"name": "databricksRegion", "valueString": "eastus"},
+    {"name": "databricksWarehouseId", "valueString": "0123456789abcdef"},
+    {"name": "tableName", "valueString": "main.audit.raw_events"},
+    {"name": "skipInitialExport", "valueBoolean": true},
+    {"name": "batchSize", "valueUnsignedInt": 10},
+    {"name": "sendIntervalMs", "valueUnsignedInt": 5000}
+  ]
+}
+```
+
+Read a test patient with `GET /fhir/Patient/p1`. Replace `p1` with that patient's
+ID in the query. After the next batch, look for a row with action `R` and
+check the full event in `resource`.
+
+```sql
+SELECT id, resource:action::STRING AS action,
+       resource:recorded::TIMESTAMP AS recorded, resource
+FROM main.audit.raw_events
+WHERE resource:entity[0].what.reference::STRING = 'Patient/p1'
+ORDER BY recorded DESC
+LIMIT 10;
+```
+
+Aidbox can deliver an event more than once. Use the event `id` to identify
+duplicates. To select specific columns or actions, use the next example.
+
+### Create a separate table for a view
 
 Replace `main.audit` with your catalog and schema. Create `event_recorded_at`
 as `TIMESTAMP` to query it as a timestamp. If the module adds the column as
@@ -397,8 +460,10 @@ The module only adds columns on its own. Column drops, renames, or narrowing typ
 {% hint style="info" %}
 The same flow described below is also exposed standalone as a FHIR operation: [`$viewdefinition-export`](../../modules/sql-on-fhir/operation-viewdefinition-export.md). Use that operation when you want a one-shot snapshot of a ViewDefinition without standing up a continuous `AidboxTopicDestination`. {% endhint %}
 
-Initial export requires a ViewDefinition on a resource change topic. Set
-`skipInitialExport=true` if you omit the view or subscribe to automatic audit events.
+Initial export requires a ViewDefinition. If you omit the view, set
+`skipInitialExport=true`. For an AuditEvent view, the export reads the
+AuditEvent resources stored in Aidbox. The audit topic itself has no replay
+history.
 
 An initial export reads every row in `sof.<view>`. Put any snapshot filter in
 the view. Topic criteria and destination filters apply only to live events.
@@ -970,7 +1035,7 @@ databricks grants update external-location "$EXTERNAL_LOCATION_NAME" --json '{
 <tr><th width="230">Parameter</th><th width="110">Type</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>viewDefinition</code></td><td>string</td><td>ViewDefinition <code>name</code>. At least one topic trigger must match its resource type. Only matching events are exported. Omit to stream complete FHIR resources with <code>skipInitialExport=true</code>.</td></tr>
+<tr><td><code>viewDefinition</code></td><td>string</td><td>ViewDefinition <code>name</code>. The destination streams matching resource types and skips the rest. Omit to stream complete FHIR resources with <code>skipInitialExport=true</code>.</td></tr>
 <tr><td><code>writeMode</code></td><td>string</td><td><code>managed-zerobus</code> (default) or <code>managed-sql</code>. Omit to get <code>managed-zerobus</code></td></tr>
 <tr><td><code>skipInitialExport</code></td><td>boolean</td><td>Skip initial export of existing data (default: <code>false</code>)</td></tr>
 <tr><td><code>targetFileSizeMb</code></td><td>unsignedInt</td><td>Parquet target size during initial export (default: <code>128</code>)</td></tr>
@@ -1006,7 +1071,7 @@ databricks grants update external-location "$EXTERNAL_LOCATION_NAME" --json '{
 <tr><th width="230">Parameter</th><th width="110">Type</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>viewDefinition</code></td><td>string</td><td>ViewDefinition <code>name</code>. At least one topic trigger must match its resource type. Only matching events are exported. Omit to stream complete FHIR resources with <code>skipInitialExport=true</code>.</td></tr>
+<tr><td><code>viewDefinition</code></td><td>string</td><td>ViewDefinition <code>name</code>. The destination streams matching resource types and skips the rest. Omit to stream complete FHIR resources with <code>skipInitialExport=true</code>.</td></tr>
 <tr><td><code>skipInitialExport</code></td><td>boolean</td><td>Skip initial export of existing data (default: <code>false</code>)</td></tr>
 <tr><td><code>targetFileSizeMb</code></td><td>unsignedInt</td><td>Parquet target size during initial export (default: <code>128</code>)</td></tr>
 <tr><td><code>initialExportChunkCount</code></td><td>unsignedInt</td><td>Cluster-wide number of parallel chunks for hash-partitioned initial export (default <code>1</code> — sequential). See <a href="#large-scale-initial-export">Large-scale initial export</a> for sizing.</td></tr>
