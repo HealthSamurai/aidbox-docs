@@ -198,7 +198,7 @@ The module:
 3. **Batches messages** by `batchSize` and `sendIntervalMs` parameters.
 4. **Coerces types per write path**:
    - `managed-sql`: converts Java SQL dates and timestamps to ISO-8601 strings; the SQL warehouse parses them into `DATE` / `TIMESTAMP` columns.
-   - `managed-zerobus`: encodes dates as `int32` epoch-days and timestamps as `int64` epoch-microseconds, as the Zerobus REST wire format requires. The endpoint rejects ISO strings with a `400`.
+   - `managed-zerobus` uses the Delta column types. It sends dates as days since the Unix epoch and timestamps as microseconds since the Unix epoch. Values in `STRING` columns stay strings, even when they look like dates.
 
 See [Output semantics](#output-semantics) for append-only behaviour, at-least-once delivery, and the recommended read-time dedup query.
 
@@ -237,9 +237,9 @@ Set `BOX_DATABRICKS_DATA_LAKEHOUSE_CLIENT_ID` and
 
 ### Create the audit table
 
-Replace `main.audit` with your catalog and schema. Create the timestamp
-column before you start the destination. If you let the module add it from
-the view, it can create a STRING column and Zerobus rejects the timestamp.
+Replace `main.audit` with your catalog and schema. Create `event_recorded_at`
+as `TIMESTAMP` to query it as a timestamp. If the module adds the column as
+`STRING`, it stores the ISO 8601 text from `AuditEvent.recorded`.
 
 ```sql
 CREATE TABLE main.audit.events (
