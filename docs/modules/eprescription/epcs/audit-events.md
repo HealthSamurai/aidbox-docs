@@ -120,7 +120,7 @@ GET /fhir/AuditEvent?type=urn:app:aidbox:e-prescriptions%7Cepcs-sign&date=ge2026
   The outcome follows the reported result.
 * `epcs-timeout`: always a failure, recorded by the scheduler when:
   * a sent message gets no final answer in time
-  * an incoming renewal or change request expires before the prescriber answers it
+  * an incoming renewal or change request expires before the pharmacy receives the prescriber's final answer, also after a `pending` answer
 
 These details of the `MedicationRequest` entity describe the message:
 
@@ -169,7 +169,7 @@ The `Location` of each event:
 * `epcs-callback`: the `Location` of the message's first `epcs-transmission-attempt`
 * `epcs-timeout`:
   * of a message the module sent: the `Location` of the message's first `epcs-transmission-attempt`
-  * of an incoming renewal or change request that expired unanswered: the current `Location` of the `PractitionerRole` the request is addressed to
+  * of an incoming renewal or change request that expired: the current `Location` of the `PractitionerRole` the request is addressed to
 * `epcs-cancel`:
   * a step that Surescripts reports in its response to the CancelRx: the `Location` of the event's `PractitionerRole`
   * a step that a later Surescripts callback reports: the `Location` of the CancelRx's first `epcs-transmission-attempt`
