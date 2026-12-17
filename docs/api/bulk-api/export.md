@@ -411,7 +411,7 @@ GET /fhir/$export-status/<id>
 {% endtab %}
 {% endtabs %}
 
-To cancel an export, send a DELETE request to the status endpoint. Aidbox removes the export status at once, so polling it afterwards returns `404`. The resource type Aidbox exports at that moment still finishes uploading, files already uploaded stay in your storage, and Aidbox exports no further types. `POST /$async-operations/<id>/$cancel` cancels the export the same way.
+To cancel an export, send a DELETE request to the status endpoint. Aidbox removes the export status at once, so polling it afterwards returns `404`. The resource type Aidbox exports at that moment still finishes uploading, files already uploaded stay in your storage, and Aidbox exports no further types. `DELETE /fhir/$async/<id>` and `POST /$async-operations/<id>/$cancel` cancel the export the same way.
 
 {% tabs %}
 {% tab title="Request" %}
