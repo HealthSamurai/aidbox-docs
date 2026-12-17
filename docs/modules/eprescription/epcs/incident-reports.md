@@ -247,7 +247,7 @@ Names:
 
 With `format=csv`, `200 OK` returns `text/csv` for people who open the report in a spreadsheet:
 
-1. an info block with one `label,value` row for each `metadata` field and for the total number of entries
+1. an info block of `label,value` rows: location name, location ID, report date, period start, period end, time zone, generated at, and total entries
 2. an empty row
 3. a row of column headers
 4. one row per entry, in the order of the JSON entries
