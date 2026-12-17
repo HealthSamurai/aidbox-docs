@@ -48,7 +48,7 @@ GET /e-prescription/audit/incident-reports/<Location id>?from=2027-01-05&to=2027
 
 Query parameters:
 
-* `from` and `to` (optional): the first and the last report date to list, as ISO dates.
+* `from` and `to` (optional): the first and the last report date to list, as `YYYY-MM-DD`.
 * `page` (optional): the page to return, from `1`.
 * `count` (optional): the number of rows on a page, `50` by default and at most `366`.
 
@@ -84,6 +84,7 @@ Query parameters:
 </details>
 
 `rows` has one row per date, newest first, from the location's earliest report to the latest day that has ended.
+After you change `REPORTS_TIMEZONE` to a zone further west, the rows run to the location's latest report when its date is later.
 `total` counts the rows on all pages.
 A location without a report has no rows.
 
@@ -101,7 +102,7 @@ Row `status`:
 * `403`: the request has no acting user, or the acting user is not an administrator or an approver at the location.
   The module also returns it for a `Location` that has no reports.
 * `422`, in any of these cases:
-  * `from` or `to` is not an ISO date
+  * `from` or `to` is not a date written as `YYYY-MM-DD`
   * `from` is after `to`
   * `page` is not a whole number from `1`
   * `count` is not a whole number from `1` to `366`
@@ -232,6 +233,7 @@ Names:
 * Each `name` is the resource's name when the module generated the report.
 * The `name` of a `User` is the name of the `Practitioner` in its `fhirUser`, otherwise the `User`'s own name, otherwise its login.
 * A resource that Aidbox doesn't store, such as a deleted `Patient`, has the `name` `unavailable`.
+  So does a prescription whose referenced `Medication` Aidbox doesn't store.
 
 ### CSV Response
 
@@ -256,15 +258,17 @@ Time zone,America/New_York
 Generated at,2027-01-06T05:15:03.412Z
 Total entries,3
 
-AuditEvent ID,Recorded,Event code,Event system,Event display,Outcome,Outcome description,Failure reason,Initiator ID,Initiator name,Location ID,Location name,Prescription ID,Prescription name,Patient ID,Patient name,Practitioner ID,Practitioner name,Permission,Grant or revoke,Access-change request ID,Target user ID,Target user name,Requester ID,Requester name,Approver ID,Approver name,Skip reason
-8d3a8544-a15d-481b-8ddb-f58a725c0ead,2027-01-05T06:00:12.104Z,110113,http://dicom.nema.org/resources/ontology/DCM,Security Alert,failure,The nightly audit trail backup failed,,,Backup service,loc-11223,Springfield Clinic,,,,,,,,,,,,,,,,
-0445e30b-2f9f-44f7-bf51-666812009951,2027-01-05T15:05:44.021Z,epcs-access-change-request-approval,urn:app:aidbox:e-prescriptions,EPCS access-change request was approved by an EPCS approver,success,EPCS access-change request was approved by an EPCS approver,,approver-jones,Jones Maria,loc-11223,Springfield Clinic,,,,,,,epcs-prescribing,grant,acr-33445,dr-smith,Smith John,admin-lee,admin-lee,pr-67890,Jones Maria,
-47464ca3-ba8b-4d42-ac44-8af76a937759,2027-01-05T19:32:07.512Z,epcs-sign,urn:app:aidbox:e-prescriptions,EPCS signing failed,failure,EPCS signing failed: Controlled substance fillable prescription requires a valid EPCS ready-to-sign proof before transmission,epcs-ready-to-sign-required,dr-smith,Smith John,loc-11223,Springfield Clinic,mr-67890,Adderall 10 MG Oral Tablet,pt-24680,Carter Alice,pr-12345,Smith John,,,,,,,,,,
+AuditEvent ID,Recorded,Event code,Event system,Event display,Outcome,Outcome description,Failure reason,Initiator ID,Initiator name,Location ID,Location name,Prescription ID,Prescription name,Patient ID,Patient name,Practitioner ID,Practitioner name,Permission,Grant or revoke,Access-change request ID,Access-change request name,Target user ID,Target user name,Requester ID,Requester name,Approver ID,Approver name,Skip reason
+8d3a8544-a15d-481b-8ddb-f58a725c0ead,2027-01-05T06:00:12.104Z,110113,http://dicom.nema.org/resources/ontology/DCM,Security Alert,failure,The nightly audit trail backup failed,,,Backup service,loc-11223,Springfield Clinic,,,,,,,,,,,,,,,,,
+0445e30b-2f9f-44f7-bf51-666812009951,2027-01-05T15:05:44.021Z,epcs-access-change-request-approval,urn:app:aidbox:e-prescriptions,EPCS access-change request was approved by an EPCS approver,success,EPCS access-change request was approved by an EPCS approver,,approver-jones,Jones Maria,loc-11223,Springfield Clinic,,,,,,,epcs-prescribing,grant,acr-33445,,dr-smith,Smith John,admin-lee,admin-lee,pr-67890,Jones Maria,
+47464ca3-ba8b-4d42-ac44-8af76a937759,2027-01-05T19:32:07.512Z,epcs-sign,urn:app:aidbox:e-prescriptions,EPCS signing failed,failure,EPCS signing failed: Controlled substance fillable prescription requires a valid EPCS ready-to-sign proof before transmission,epcs-ready-to-sign-required,dr-smith,Smith John,loc-11223,Springfield Clinic,mr-67890,Adderall 10 MG Oral Tablet,pt-24680,Carter Alice,pr-12345,Smith John,,,,,,,,,,,
 ```
 
 </details>
 
 The `Initiator ID` cell of an agent that is neither a `User` nor a `Practitioner` holds its `who.reference`.
+A cell whose text starts with `=`, `+`, `-`, `@`, a tab, or a carriage return gets a leading `'`, so that a spreadsheet shows the text instead of running it as a formula.
+The `Access-change request name` column is always empty.
 
 <details>
 
@@ -273,7 +277,7 @@ The `Initiator ID` cell of an agent that is neither a `User` nor a `Practitioner
 * `403`: the request has no acting user, or the acting user is not an administrator or an approver at the location.
   The module also returns it for a `Location` that has no reports.
 * `404`: the module has no report of the location for that date.
-* `422`: the date is not an ISO date, or `format` is neither `json` nor `csv`.
+* `422`: the date is not a date written as `YYYY-MM-DD`, or `format` is neither `json` nor `csv`.
 
 </details>
 
