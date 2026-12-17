@@ -178,15 +178,15 @@ these three columns null. Read `recorded` from the JSON for the event time.
 
 ### With a ViewDefinition
 
-Set `viewDefinition` to the view's `name`. When you create a destination,
-every topic trigger must match `ViewDefinition.resource`. For example, a
-Patient view accepts several Patient triggers. Aidbox rejects the destination
-if the topic also has an Observation trigger.
+Set `viewDefinition` to the `name` of one view. When you create a destination,
+at least one topic trigger must match `ViewDefinition.resource`. The destination
+exports only events of that type. You can check the number of skipped events
+in [`$status`](#status-endpoint).
 
-If you add an Observation trigger later, the destination keeps sending Patient
-events and skips Observation events. It logs a warning on the first skipped
-event and every 1,000 skips. Check `messagesSkipped` in [`$status`](#status-endpoint)
-for the count since the sender started.
+For example, if a topic covers Patient and Observation, a Patient view exports
+only Patient events. To export Observations to a separate table, create a
+second destination on the same topic with an Observation view. Aidbox rejects
+a Patient view if the topic has no Patient trigger.
 
 The module:
 
@@ -973,7 +973,7 @@ databricks grants update external-location "$EXTERNAL_LOCATION_NAME" --json '{
 <tr><th width="230">Parameter</th><th width="110">Type</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>viewDefinition</code></td><td>string</td><td>ViewDefinition <code>name</code>. All triggers must match its resource type when you create the destination. Omit to export complete FHIR resources.</td></tr>
+<tr><td><code>viewDefinition</code></td><td>string</td><td>ViewDefinition <code>name</code>. At least one topic trigger must match its resource type. Only matching events are exported. Omit to export complete FHIR resources.</td></tr>
 <tr><td><code>writeMode</code></td><td>string</td><td><code>managed-zerobus</code> (default) or <code>managed-sql</code>. Omit to get <code>managed-zerobus</code></td></tr>
 <tr><td><code>skipInitialExport</code></td><td>boolean</td><td>Skip initial export of existing data (default: <code>false</code>)</td></tr>
 <tr><td><code>targetFileSizeMb</code></td><td>unsignedInt</td><td>Parquet target size during initial export (default: <code>128</code>)</td></tr>
@@ -1009,7 +1009,7 @@ databricks grants update external-location "$EXTERNAL_LOCATION_NAME" --json '{
 <tr><th width="230">Parameter</th><th width="110">Type</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>viewDefinition</code></td><td>string</td><td>ViewDefinition <code>name</code>. All triggers must match its resource type when you create the destination. Omit to export complete FHIR resources.</td></tr>
+<tr><td><code>viewDefinition</code></td><td>string</td><td>ViewDefinition <code>name</code>. At least one topic trigger must match its resource type. Only matching events are exported. Omit to export complete FHIR resources.</td></tr>
 <tr><td><code>skipInitialExport</code></td><td>boolean</td><td>Skip initial export of existing data (default: <code>false</code>)</td></tr>
 <tr><td><code>targetFileSizeMb</code></td><td>unsignedInt</td><td>Parquet target size during initial export (default: <code>128</code>)</td></tr>
 <tr><td><code>initialExportChunkCount</code></td><td>unsignedInt</td><td>Cluster-wide number of parallel chunks for hash-partitioned initial export (default <code>1</code> — sequential). See <a href="#large-scale-initial-export">Large-scale initial export</a> for sizing.</td></tr>
