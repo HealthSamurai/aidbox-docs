@@ -452,6 +452,7 @@
     * [DEA Schedules](modules/eprescription/epcs/dea-schedules.md)
     * [EPCS Audit Events](modules/eprescription/epcs/audit-events.md)
     * [Practitioner Log](modules/eprescription/epcs/practitioner-log.md)
+    * [Incident Reports](modules/eprescription/epcs/incident-reports.md)
   * [Directory](modules/eprescription/directory/README.md)
     * [DirectoryDownload Message](modules/eprescription/directory/directorydownload-message.md)
     * [GetProviderLocation Message](modules/eprescription/directory/getproviderlocation-message.md)

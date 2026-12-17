@@ -33,8 +33,8 @@ After this setup, a prescriber can mark a controlled prescription ready to sign 
 The module stores the evidence for controlled prescriptions as Aidbox resources:
 
 * `Provenance`: signing records, ready-to-sign proofs, and Surescripts message history
-* `Binary`: ready-to-sign proof payloads, archived Surescripts messages, and [practitioner log](practitioner-log.md#archives) payloads
-* `DocumentReference`: practitioner log archives
+* `Binary`: ready-to-sign proof payloads, archived Surescripts messages, and the payloads of [practitioner logs](practitioner-log.md#archives) and [incident reports](incident-reports.md#stored-reports)
+* `DocumentReference`: practitioner log archives and incident reports
 * `AuditEvent`: the EPCS audit trail
 
 To support compliance with DEA requirements, we recommend configuring your Aidbox access policies to prevent users and clients from changing or deleting these evidence resources.
@@ -49,7 +49,7 @@ Check every policy that applies to your users and clients.
 Your EHR can create its own `Provenance`, `Binary`, and `DocumentReference` records with `POST` without touching the module's records.
 To let it update or delete its own records, keep the grant away from the module's records:
 
-* `DocumentReference`: the id of every module record starts with `practitioner-log-`.
+* `DocumentReference`: the id of every module record starts with `practitioner-log-` or `incident-report-`.
   Grant writes only for other ids, as in the example below.
 * `Provenance` and `Binary`: the module's records carry no marker that a policy can match.
   Any grant that lets your EHR update or delete its records of these types also lets it change the module's records.
@@ -81,7 +81,7 @@ or:
             resource/type: DocumentReference
       - engine: sql
         sql:
-          query: SELECT COALESCE({{params.resource/id}} NOT LIKE 'practitioner-log-%', false)
+          query: SELECT COALESCE({{params.resource/id}} NOT LIKE 'practitioner-log-%' AND {{params.resource/id}} NOT LIKE 'incident-report-%', false)
 ```
 
 </details>

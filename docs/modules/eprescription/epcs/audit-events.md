@@ -252,3 +252,11 @@ The last entity's `detail[]` holds `permissionCode` and `action` (`grant` or `re
 ```
 
 </details>
+
+## Incident Report Access Events
+
+* `epcs-incident-report-access`: an acting user who is neither an administrator nor an approver at a location asks for the location's [incident reports](incident-reports.md#access-policy).
+  Always a failure.
+
+`outcomeDesc` is `Incident report list refused` or `Incident report download refused for <date>`.
+The event names the location in `entity[].what.display` as `Location/<id>`.
