@@ -221,8 +221,7 @@ the SQL warehouse for schema checks at destination startup.
 Aidbox publishes new AuditEvent resources to the built-in
 [AuditEventsR4BALP topic](../security-access-control-tutorials/how-to-subscribe-to-audit-events.md).
 Subscribe directly to this topic and set `skipInitialExport=true`, even when
-you use a ViewDefinition. Aidbox delivers new audit events only. The destination
-cannot replay earlier events or restrict this subscription to an organization.
+you use a ViewDefinition. Aidbox sends new audit events as they occur.
 
 The example below selects columns with a view. To keep the whole AuditEvent,
 use the [complete resource table](#complete-fhir-resources), skip the view
@@ -398,9 +397,8 @@ The module only adds columns on its own. Column drops, renames, or narrowing typ
 {% hint style="info" %}
 The same flow described below is also exposed standalone as a FHIR operation: [`$viewdefinition-export`](../../modules/sql-on-fhir/operation-viewdefinition-export.md). Use that operation when you want a one-shot snapshot of a ViewDefinition without standing up a continuous `AidboxTopicDestination`. {% endhint %}
 
-Initial export requires a ViewDefinition on a resource change topic. If you
-omit the view, subscribe to automatic audit events, or scope the resource
-topic or destination to an organization, set `skipInitialExport=true`.
+Initial export requires a ViewDefinition on a resource change topic. Set
+`skipInitialExport=true` if you omit the view or subscribe to automatic audit events.
 
 An initial export reads every row in `sof.<view>`. Put any snapshot filter in
 the view. Topic criteria and destination filters apply only to live events.
