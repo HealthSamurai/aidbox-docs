@@ -78,7 +78,7 @@ Make that endpoint reachable from Surescripts and from no one else.
 
 * `503` with an empty body: the module failed to process either of these:
   * a `Verify` or `Error`
-  * a `CancelRxResponse`, for a reason other than its content (e.g. an Aidbox error)
+  * a `CancelRxResponse`, because of an Aidbox error or an internal failure of the module
 * `500`: an unexpected error stopped the processing of any callback.
 * `200` with an NCPDP `Error`: any other failure, such as a `CancelRxResponse` that the module rejects for its content.
 
