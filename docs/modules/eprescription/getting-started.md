@@ -76,16 +76,16 @@ Make that endpoint reachable from Surescripts and from no one else.
 
 <summary>Error Responses</summary>
 
-* `503` with an empty body: the module failed to process either of these:
-  * a `Verify` or `Error`
-  * a `CancelRxResponse`, because of an Aidbox error or an internal failure of the module
-* `500`: an unexpected error stopped the processing of any callback.
-* `200` with an NCPDP `Error`: any other failure, such as a `CancelRxResponse` that the module rejects for its content.
+* `503` with an empty body: the module failed to process one of these callbacks:
+  * a `Verify` or `Error` (reports the result of an earlier message)
+  * a `CancelRxResponse` (reports the pharmacy's decision on a cancellation), because of an Aidbox error or an internal failure of the module
+* `500`: an unexpected error stopped the processing of a callback of any type.
+* `200` with an NCPDP `Error` in the body: any other failure, such as a `CancelRxResponse` that the module rejects for its content.
 
 </details>
 
 After an HTTP `503` or `500`, Surescripts is expected to deliver the callback again up to 3 times.
-If the module does not save the callback's result on any delivery, the callback is lost and the prescription does not get that result.
+If the module fails to save the callback's result on every delivery, the callback is lost and the prescription does not get that result.
 
 ## Create an Application
 
