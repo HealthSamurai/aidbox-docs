@@ -214,7 +214,7 @@ Entry fields, each present only when the event has it:
 
 * `auditEventId`, `recorded`, `event`, `outcomeDesc`: the event's `id`, `recorded`, `type`, and `outcomeDesc`.
 * `outcome`: `success` for the `AuditEvent.outcome` `0`, and `failure` for `4`, `8`, and `12`.
-* `failureReason`: the event's `failureReason` detail.
+* `failureReason`: the event's `failureReason` detail, or, for a failed transmission or callback, the description of the Surescripts acknowledgement that the event records.
 * `initiator`: the agent with `requestor: true`, one of:
   * a `User` or a `Practitioner`: `resourceType`, `id`, and `name`
   * any other agent: its `who.reference` as `reference`, its `who.display` as `name`, or both
@@ -267,7 +267,7 @@ AuditEvent ID,Recorded,Event code,Event system,Event display,Outcome,Outcome des
 </details>
 
 The `Initiator ID` cell of an agent that is neither a `User` nor a `Practitioner` holds its `who.reference`.
-A cell whose text starts with `=`, `+`, `-`, `@`, a tab, or a carriage return gets a leading `'`, so that a spreadsheet shows the text instead of running it as a formula.
+A cell whose text starts with `=`, `+`, `-`, `@`, their full-width forms, a tab, a carriage return, or a line feed gets a leading `'`, so that a spreadsheet shows the text instead of running it as a formula.
 The `Access-change request name` column is always empty.
 
 <details>
