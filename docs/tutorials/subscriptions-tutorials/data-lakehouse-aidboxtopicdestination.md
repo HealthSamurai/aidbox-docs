@@ -128,7 +128,7 @@ Use [the read-time projection below](#querying-the-table) to collapse history to
 
 Aidbox persists messages in a PostgreSQL queue and retries them on failure. Both write modes have the same crash-between-commit-and-ack semantics:
 
-- For initial export, the module stages rows and inserts missing keys with `MERGE`. It matches complete resources on `(resource_type, id)` and ViewDefinition rows on `id`.
+- For initial export, the module stages ViewDefinition rows and uses `MERGE` to insert missing IDs.
 - Live writes are **at-least-once** for both: the Zerobus REST endpoint has no offset or transaction id; the SQL `INSERT` path has the same constraint. Use the read-time dedup pattern below to collapse duplicates.
 
 ### Querying the table
@@ -151,10 +151,13 @@ For complete stored resources, use `PARTITION BY resource_type, id` and
 
 ## Data transformation
 
+Omit `content` or set it to `full-resource`. Lakehouse rejects `id-only` and
+`empty` because both output formats need the resource.
+
 ### Complete FHIR resources
 
-Omit the `viewDefinition` parameter to send all resource types from a topic to
-one table. Create the table with these columns.
+Omit `viewDefinition` and set `skipInitialExport=true` to stream new events
+for all resource types in a topic to one table. Create the table with these columns.
 
 ```sql
 CREATE TABLE aidbox_export.fhir.resources (
@@ -217,12 +220,9 @@ the SQL warehouse for schema checks at destination startup.
 
 Aidbox publishes new AuditEvent resources to the built-in
 [AuditEventsR4BALP topic](../security-access-control-tutorials/how-to-subscribe-to-audit-events.md).
-You can subscribe to it without creating a topic. Set `skipInitialExport=true`
-to receive new events from the time you subscribe.
-
-An initial export reads stored AuditEvent resources. A subscription to read
-events can export stored write events if the view includes them. Aidbox
-does not replay past events from the topic.
+Subscribe directly to this topic and set `skipInitialExport=true`, even when
+you use a ViewDefinition. Aidbox delivers new audit events only. The destination
+cannot replay earlier events or restrict this subscription to an organization.
 
 The example below selects columns with a view. To keep the whole AuditEvent,
 use the [complete resource table](#complete-fhir-resources), skip the view
@@ -398,13 +398,12 @@ The module only adds columns on its own. Column drops, renames, or narrowing typ
 {% hint style="info" %}
 The same flow described below is also exposed standalone as a FHIR operation: [`$viewdefinition-export`](../../modules/sql-on-fhir/operation-viewdefinition-export.md). Use that operation when you want a one-shot snapshot of a ViewDefinition without standing up a continuous `AidboxTopicDestination`. {% endhint %}
 
-Set `skipInitialExport=true` to receive new events without a snapshot.
-Otherwise the module reads the current data when you create the destination.
+Initial export requires a ViewDefinition on a resource change topic. If you
+omit the view, subscribe to automatic audit events, or scope the resource
+topic or destination to an organization, set `skipInitialExport=true`.
 
-- With a ViewDefinition, the module exports every row in `sof.<view>`. Put any snapshot filter in the view.
-- Without a ViewDefinition, the module reads every current row for each distinct resource type in the topic. The snapshot fails if a type has no database table. For a topic or destination scoped to an organization, set `skipInitialExport=true` to avoid a full-table export.
-
-Topic criteria and destination filters apply to live events. They do not limit the snapshot.
+An initial export reads every row in `sof.<view>`. Put any snapshot filter in
+the view. Topic criteria and destination filters apply only to live events.
 
 - **Updates after destination creation** append a new row each (`POST` / `PUT` / `DELETE`), accumulating a full audit trail.
 - **Pre-existing history is not exported.** Run a one-off ETL from `_history` before you create the destination if you need older versions.
@@ -973,7 +972,7 @@ databricks grants update external-location "$EXTERNAL_LOCATION_NAME" --json '{
 <tr><th width="230">Parameter</th><th width="110">Type</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>viewDefinition</code></td><td>string</td><td>ViewDefinition <code>name</code>. At least one topic trigger must match its resource type. Only matching events are exported. Omit to export complete FHIR resources.</td></tr>
+<tr><td><code>viewDefinition</code></td><td>string</td><td>ViewDefinition <code>name</code>. At least one topic trigger must match its resource type. Only matching events are exported. Omit to stream complete FHIR resources with <code>skipInitialExport=true</code>.</td></tr>
 <tr><td><code>writeMode</code></td><td>string</td><td><code>managed-zerobus</code> (default) or <code>managed-sql</code>. Omit to get <code>managed-zerobus</code></td></tr>
 <tr><td><code>skipInitialExport</code></td><td>boolean</td><td>Skip initial export of existing data (default: <code>false</code>)</td></tr>
 <tr><td><code>targetFileSizeMb</code></td><td>unsignedInt</td><td>Parquet target size during initial export (default: <code>128</code>)</td></tr>
@@ -1009,7 +1008,7 @@ databricks grants update external-location "$EXTERNAL_LOCATION_NAME" --json '{
 <tr><th width="230">Parameter</th><th width="110">Type</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>viewDefinition</code></td><td>string</td><td>ViewDefinition <code>name</code>. At least one topic trigger must match its resource type. Only matching events are exported. Omit to export complete FHIR resources.</td></tr>
+<tr><td><code>viewDefinition</code></td><td>string</td><td>ViewDefinition <code>name</code>. At least one topic trigger must match its resource type. Only matching events are exported. Omit to stream complete FHIR resources with <code>skipInitialExport=true</code>.</td></tr>
 <tr><td><code>skipInitialExport</code></td><td>boolean</td><td>Skip initial export of existing data (default: <code>false</code>)</td></tr>
 <tr><td><code>targetFileSizeMb</code></td><td>unsignedInt</td><td>Parquet target size during initial export (default: <code>128</code>)</td></tr>
 <tr><td><code>initialExportChunkCount</code></td><td>unsignedInt</td><td>Cluster-wide number of parallel chunks for hash-partitioned initial export (default <code>1</code> — sequential). See <a href="#large-scale-initial-export">Large-scale initial export</a> for sizing.</td></tr>
