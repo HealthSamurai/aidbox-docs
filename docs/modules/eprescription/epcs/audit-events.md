@@ -173,13 +173,13 @@ The `Location` of each event:
   * `replaced` by a controlled replacement: the `Location` of the replacement's first `epcs-transmission-attempt`
   * `replaced` by a replacement that is not controlled: the current `Location` of the replacement's requester `PractitionerRole`
 
-The first `epcs-transmission-attempt` of a message is the one with the message's `surescriptsMessageId` and the lowest `transportCallNumber`.
+The first `epcs-transmission-attempt` of a message is the one with the lowest `transportCallNumber` among those that have the message's `surescriptsMessageId` and reference a `Location`.
 Its `Location` stays on the later events of the message when:
 * the message is resent from another `Location`
 * the role moves to another `Location` or loses it
 * the `Location` becomes `inactive`
 
-An event references no `Location` when the role has none, or when the message had none at its first send.
+An event references no `Location` when the role has none, or when no `epcs-transmission-attempt` of the message references one.
 
 ### Retire a Location
 
