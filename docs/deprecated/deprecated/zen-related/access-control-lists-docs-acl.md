@@ -37,6 +37,7 @@ Expects the same as regular FHIR API engines and also a `:filter`
 * `aidbox.rest.acl/create-with-filter-table-insert` — create resource and create entry in filter table
 * `aidbox.rest.acl/patient-level-bulk-export`
 * `aidbox.rest.acl/group-level-bulk-export`
+* `aidbox.rest.acl/system-level-bulk-export`
 
 {% hint style="warning" %}
 Since 2612, Aidbox answers `422` to the bulk export engines. Aidbox runs an [export](../../../api/bulk-api/export.md) as tasks without the request, so it can't apply the filter to them.
