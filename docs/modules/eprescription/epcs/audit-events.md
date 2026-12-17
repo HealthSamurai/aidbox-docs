@@ -80,7 +80,8 @@ GET /fhir/AuditEvent?type=urn:app:aidbox:e-prescriptions%7Cepcs-sign&date=ge2026
 
 * `type`: `urn:app:aidbox:e-prescriptions|<code>`, with several codes separated by commas
 * `date`: the time the module recorded the event
-* `entity`: `MedicationRequest/<id>`, for the events of one prescription, or `Location/<id>`, for the events at one [location](#event-location)
+* `entity`: `MedicationRequest/<id>`, for the events of one prescription, or `Location/<id>`, for the events at one [location](#event-location).
+  A failed [access event](#epcs-access-events) names its `Location` only in `what.display`, so this search doesn't find it: search by `type` and `date`, and match `entity[].what.display` against `Location/<id>`.
 
 ## Event Fields
 
@@ -159,7 +160,9 @@ It tells a pharmacy's denial from a delivery error, and the module records it al
 ## Event Location
 
 A prescription or transmission event references the `Location` it belongs to in `entity[]`.
-Here, the `Location` of a `PractitionerRole` is the one that the role references and that has a tag with the system `urn:app:aidbox:e-prescriptions:surescripts:providerDirectory`.
+Here, the `Location` of a `PractitionerRole` is the one that the role references and that has both:
+* a tag with the system `urn:app:aidbox:e-prescriptions:surescripts:providerDirectory`
+* `status` set to `active`, or no `status`
 
 The `Location` of each event:
 * `epcs-ready-to-sign`, `epcs-sign`, `epcs-create`, `epcs-alter`, `epcs-transmission-attempt`, and `epcs-transmission`: the `Location` of the event's `PractitionerRole`
