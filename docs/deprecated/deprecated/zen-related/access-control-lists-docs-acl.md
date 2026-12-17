@@ -38,6 +38,10 @@ Expects the same as regular FHIR API engines and also a `:filter`
 * `aidbox.rest.acl/patient-level-bulk-export`
 * `aidbox.rest.acl/group-level-bulk-export`
 
+{% hint style="warning" %}
+Since 2612, Aidbox answers `422` to the bulk export engines. Aidbox runs an [export](../../../api/bulk-api/export.md) as tasks without the request, so it can't apply the filter to them.
+{% endhint %}
+
 #### Example
 
 ```clojure
