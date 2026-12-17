@@ -182,7 +182,9 @@ Its `Location` stays on the later events of the message when:
 * the role moves to another `Location` or loses it
 * the `Location` becomes `inactive`
 
-An event references no `Location` when the role has none, or when no `epcs-transmission-attempt` of the message references one.
+An event references no `Location` when:
+* it takes the `Location` of a `PractitionerRole` that has none
+* it takes the `Location` of a message's first `epcs-transmission-attempt`, and no `epcs-transmission-attempt` of the message references a `Location`
 
 ### Retire a Location
 
