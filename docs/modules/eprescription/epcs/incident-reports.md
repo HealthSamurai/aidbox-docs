@@ -41,7 +41,7 @@ A location's first report is for the later of these days:
 Both routes below need an [acting user](access-management/configure-access-policies.md#acting-user) who is an administrator or an approver at the `Location` in the path.
 Write an [AccessPolicy](access-management/configure-access-policies.md#access-policies) that lets your access managers call them.
 
-The module records a refused call of an acting user as an [`epcs-incident-report-access`](audit-events.md#incident-report-access-events) event, which the location's next report lists.
+The module records a refused call of an acting user as an [`epcs-incident-report-access`](audit-events.md#incident-report-access-events) event, which the location's report of that day lists.
 
 ## List the Reports
 
@@ -100,8 +100,9 @@ Row `status`:
 
 * `generated`: the report exists.
   `entryTotal` is the number of its entries, and `timeZone` is the `REPORTS_TIMEZONE` it was generated with.
-* `missing`: the module has not generated the report of that date.
-  It tries again every hour (see [Watch the Report Task](#watch-the-report-task)).
+* `missing`: the location has no stored report of that date.
+  The module tries again every hour to generate the reports after the location's latest report (see [Watch the Report Task](#watch-the-report-task)).
+  A missing date before the latest report stays missing.
 
 <details>
 
