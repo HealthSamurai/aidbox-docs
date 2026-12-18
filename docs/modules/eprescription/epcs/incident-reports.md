@@ -109,7 +109,7 @@ Row `status`:
 <summary>Error Responses</summary>
 
 * `403`: the request has no acting user, or the acting user is not an administrator or an approver at the location.
-  The module checks this before it looks for reports, so a caller without access gets `403` even for a `Location` that has no reports.
+  A caller without access gets `403` even for a `Location` that has no reports.
 * `422`, in any of these cases:
   * `from` or `to` is not a date written as `YYYY-MM-DD`
   * `from` is after `to`
@@ -291,7 +291,7 @@ To keep a spreadsheet from running a cell as a formula, the module adds a leadin
 <summary>Error Responses</summary>
 
 * `403`: the request has no acting user, or the acting user is not an administrator or an approver at the location.
-  The module checks this before it looks for reports, so a caller without access gets `403` even for a `Location` that has no reports.
+  A caller without access gets `403` even for a `Location` that has no reports.
 * `404`: the module has no report of the location for that date.
 * `422`, in any of these cases:
   * the date in the path is not written as `YYYY-MM-DD`
@@ -463,7 +463,9 @@ A report generated after its `Location` was deleted names the location in `conte
 
 </details>
 
-Your back-office systems can read these resources directly in Aidbox, under their own AccessPolicy.
+The reports hold patient names and security events, so let only your back-office systems read these resources directly in Aidbox, under their own AccessPolicy.
+Your users read the reports through the routes above.
+
 Find a location's reports by the `location-id` identifier, which stays the same after the `Location` is deleted:
 
 ```http
@@ -475,9 +477,6 @@ Put a `\` before each `,`, `$`, `|`, and `\` in the `Location` id, so that the s
 The search also returns any other `DocumentReference` stored with this type and identifier.
 The module's reports are the ones whose id starts with `incident-report-`.
 [Protect the EPCS Records](enable-epcs.md#protect-the-epcs-records) shows how to keep your clients from writing such ids.
-
-The reports hold patient names and security events, so grant direct read access to these resources only to your back-office systems.
-Your users read the reports through the routes above.
 
 Keep the stored reports readily retrievable for at least two years from their creation ([21 CFR 1311.305](https://www.ecfr.gov/current/title-21/section-1311.305)), and longer where other rules require it.
 [Protect the EPCS Records](enable-epcs.md#protect-the-epcs-records) shows how to keep your users and clients from changing or deleting them.
