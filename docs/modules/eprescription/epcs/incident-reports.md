@@ -492,4 +492,8 @@ Have the operator of your deployment watch the failed runs:
 GET /fhir/EPrescriptionSchedulerJob?taskName=generate-incident-reports&status=failed
 ```
 
-`statusReason` of a failed run names the locations and dates that are still without a report.
+`statusReason` of a failed run summarizes the failure:
+- when reports failed: the number of locations whose reports failed, and up to five of their ids, each with the first date that failed when it is known
+- otherwise: why the run generated no report, such as a failed Aidbox search
+
+The module logs an error for each location whose report failed, with the reason.
