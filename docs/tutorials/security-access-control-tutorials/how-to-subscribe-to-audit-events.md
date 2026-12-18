@@ -375,10 +375,48 @@ The webhook from [Create a destination](#create-a-destination) receives the even
 
 ## Send audit events to a Delta table
 
-Use the Data Lakehouse destination with `managed-zerobus` and
-`skipInitialExport=true` to [stream complete audit events to Azure Databricks](../subscriptions-tutorials/data-lakehouse-aidboxtopicdestination.md#stream-complete-audit-events-to-azure-databricks).
-Omit `viewDefinition` to keep the full JSON. To project selected fields, see
-[ViewDefinition expressions for this topic](../subscriptions-tutorials/data-lakehouse-aidboxtopicdestination.md#viewdefinition-expressions-for-this-topic).
+To stream new audit events to Azure Databricks, [configure the Lakehouse module](../subscriptions-tutorials/data-lakehouse-aidboxtopicdestination.md#export-the-service-principal-credentials), [create the Delta table](../subscriptions-tutorials/data-lakehouse-aidboxtopicdestination.md#complete-fhir-resources) and [grant the service principal access](../subscriptions-tutorials/data-lakehouse-aidboxtopicdestination.md#authentication).
+
+Replace the workspace URL, workspace ID, region, warehouse ID and table name with your values.
+
+```http
+POST /fhir/AidboxTopicDestination
+Content-Type: application/json
+
+{
+  "resourceType": "AidboxTopicDestination",
+  "id": "audit-stream",
+  "meta": {
+    "profile": ["http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-dataLakehouseAtLeastOnceProfile"]
+  },
+  "kind": "data-lakehouse-at-least-once",
+  "topic": "http://health-samurai.io/fhir/core/StructureDefinition/AuditEventsR4BALP",
+  "parameter": [
+    {"name": "writeMode", "valueString": "managed-zerobus"},
+    {"name": "databricksWorkspaceUrl", "valueString": "https://adb-1234567890123456.0.azuredatabricks.net"},
+    {"name": "databricksWorkspaceId", "valueString": "1234567890123456"},
+    {"name": "databricksRegion", "valueString": "eastus"},
+    {"name": "databricksWarehouseId", "valueString": "0123456789abcdef"},
+    {"name": "tableName", "valueString": "aidbox_export.fhir.resources"},
+    {"name": "skipInitialExport", "valueBoolean": true},
+    {"name": "batchSize", "valueUnsignedInt": 10},
+    {"name": "sendIntervalMs", "valueUnsignedInt": 5000}
+  ]
+}
+```
+
+Read an existing patient, for example `GET /fhir/Patient/pt-1`. After the next batch, look for the read event in Databricks.
+
+```sql
+SELECT id, resource:recorded::TIMESTAMP AS recorded, resource
+FROM aidbox_export.fhir.resources
+WHERE resource:action::STRING = 'R'
+  AND resource:entity[0].what.reference::STRING = 'Patient/pt-1'
+ORDER BY recorded DESC
+LIMIT 1;
+```
+
+The `resource` column contains the full AuditEvent. Use `resource:action` for the audited operation and `resource:recorded` for the event time. Aidbox leaves `txid`, `cts` and `ts` null for events it publishes without a stored row. Use the event `id` to identify duplicates.
 
 ## Performance considerations
 
