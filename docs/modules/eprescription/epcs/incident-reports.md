@@ -302,7 +302,7 @@ Save each of them to Aidbox as an `AuditEvent` with the **incident report marker
 
 Fields:
 
-* `subtype`: the incident report marker, a coding with the system `urn:app:aidbox:e-prescriptions` and the code `epcs-incident-report`.
+* `meta.tag`: the incident report marker, a coding with the system `urn:app:aidbox:e-prescriptions` and the code `epcs-incident-report`.
 * `entity[].what.reference`: `Location/<id>` of the location whose report lists the event.
 * `recorded`: the time you save the event.
   Save the event when the activity happens.
@@ -328,17 +328,19 @@ A refused sign-in:
 ```json
 {
   "resourceType": "AuditEvent",
+  "meta": {
+    "tag": [
+      {
+        "system": "urn:app:aidbox:e-prescriptions",
+        "code": "epcs-incident-report"
+      }
+    ]
+  },
   "type": {
     "system": "http://dicom.nema.org/resources/ontology/DCM",
     "code": "110114",
     "display": "User Authentication"
   },
-  "subtype": [
-    {
-      "system": "urn:app:aidbox:e-prescriptions",
-      "code": "epcs-incident-report"
-    }
-  ],
   "action": "E",
   "recorded": "2027-01-05T14:32:07.512Z",
   "outcome": "4",
@@ -365,17 +367,19 @@ This one also happened before it was saved, so it carries `period`:
 ```json
 {
   "resourceType": "AuditEvent",
+  "meta": {
+    "tag": [
+      {
+        "system": "urn:app:aidbox:e-prescriptions",
+        "code": "epcs-incident-report"
+      }
+    ]
+  },
   "type": {
     "system": "http://dicom.nema.org/resources/ontology/DCM",
     "code": "110113",
     "display": "Security Alert"
   },
-  "subtype": [
-    {
-      "system": "urn:app:aidbox:e-prescriptions",
-      "code": "epcs-incident-report"
-    }
-  ],
   "action": "E",
   "period": {
     "start": "2027-01-04T23:10:00Z",
