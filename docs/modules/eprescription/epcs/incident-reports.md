@@ -4,7 +4,7 @@ description: List and download the daily EPCS incident reports of a location, an
 
 # Incident Reports
 
-The module generates an **incident report** every day for each `Location` that has an [EPCS access permission](access-management/README.md).
+The module generates an **incident report** every day for each `Location` that has an [EPCS access permission](access-management/README.md), also after the `Location` is deleted.
 The report lists the day's auditable EPCS events at that location for its access managers to review.
 
 ## What a Report Lists
@@ -442,11 +442,31 @@ It never changes or deletes a stored report.
 
 </details>
 
-Your back-office systems can read these resources directly in Aidbox, under their own AccessPolicy:
+A report generated after its `Location` was deleted names the location in `context.related` by an identifier-only reference, because Aidbox refuses a reference to a deleted resource:
+
+<details>
+
+<summary>context.related of a deleted Location</summary>
+
+```json
+"related": [
+  {
+    "type": "Location",
+    "identifier": { "system": "urn:app:aidbox:e-prescriptions:aidbox-resource-id", "value": "loc-11223" }
+  }
+]
+```
+
+</details>
+
+Your back-office systems can read these resources directly in Aidbox, under their own AccessPolicy.
+Find a location's reports by the `location-id` identifier, which stays the same after the `Location` is deleted:
 
 ```http
-GET /fhir/DocumentReference?type=urn:app:aidbox:e-prescriptions%7Cincident-report&related=Location/<Location id>
+GET /fhir/DocumentReference?type=urn:app:aidbox:e-prescriptions%7Cincident-report&identifier=urn:app:aidbox:e-prescriptions:incident-report:location-id%7C<Location id>
 ```
+
+Put a `\` before each `,`, `$`, `|`, and `\` in the `Location` id, so that the search matches only that id.
 
 The reports hold patient names and security events, so don't let any other policy grant direct read access to these resources.
 Your users read the reports through the routes above.
