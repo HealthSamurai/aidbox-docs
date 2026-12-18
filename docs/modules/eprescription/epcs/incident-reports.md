@@ -4,17 +4,17 @@ description: List and download the daily EPCS incident reports of a location, an
 
 # Incident Reports
 
-The module generates an **incident report** every day for each `Location` that has an [EPCS access permission](access-management/README.md), also after the `Location` is deleted.
-The report lists the day's auditable EPCS events at that location for its access managers to review.
+The module generates an **incident report** every day for each `Location` that has an [EPCS access permission](access-management/README.md), and goes on after the `Location` is deleted.
+The report lists the day's auditable EPCS events at that location for its [access managers](access-management/README.md) to review.
 
 ## What a Report Lists
 
 A report lists the `AuditEvent` resources that name its location and are one of:
 
-* an [EPCS access event](audit-events.md#epcs-access-events), whatever its outcome
+* an [EPCS access event](audit-events.md#epcs-access-events), whatever its outcome.
 * any other [event of the module](audit-events.md) that failed, such as a refused signing, a failed transmission, or a timeout.
   A pharmacy's denial of a CancelRx is not listed, although the module records it as a failed `epcs-cancel` and a failed `epcs-callback`.
-* an event that [your EHR records](#record-your-own-events) with the incident report marker, whatever its outcome
+* an event that [your EHR records](#record-your-own-events) with the incident report marker, whatever its outcome.
 
 An event names its location with an entity whose `what.reference` or `what.display` is `Location/<id>`.
 
@@ -89,7 +89,8 @@ Query parameters:
 `rows` has one row per date, newest first, from the location's earliest report to the later of:
 
 * the latest day that has ended
-* the date of the location's latest report, which can be later after you change `REPORTS_TIMEZONE` to a zone further west
+* the date of the location's latest report.
+  After you change `REPORTS_TIMEZONE` to a zone further west, this date can be after the latest day that has ended.
 
 `from` and `to` narrow these dates.
 `total` counts the rows on all pages.
@@ -107,7 +108,7 @@ Row `status`:
 <summary>Error Responses</summary>
 
 * `403`: the request has no acting user, or the acting user is not an administrator or an approver at the location.
-  The module checks this before it looks for reports, so a caller without access gets `403` also for a `Location` that has no reports.
+  The module checks this before it looks for reports, so a caller without access gets `403` even for a `Location` that has no reports.
 * `422`, in any of these cases:
   * `from` or `to` is not a date written as `YYYY-MM-DD`
   * `from` is after `to`
@@ -221,11 +222,13 @@ Entry fields, each present only when the event has it:
 
 * `auditEventId`, `recorded`, `event`, `outcomeDesc`: the event's `id`, `recorded`, `type`, and `outcomeDesc`.
 * `outcome`: `success` for the `AuditEvent.outcome` `0`, and `failure` for `4`, `8`, and `12`.
-* `failureReason`: the event's `failureReason` detail, or, for a failed transmission or callback, the description of the Surescripts acknowledgement that the event records.
+* `failureReason`: the first of these that the event has:
+  * its `failureReason` detail
+  * the description of the Surescripts acknowledgement that a failed transmission or callback records
 * `initiator`: the agent with `requestor: true`, one of:
   * a `User` or a `Practitioner`: `resourceType`, `id`, and `name`
-  * any other agent: its `who.reference` as `reference`, its `who.display` as `name`, or both
   * the module's scheduler: `name` is `scheduler`
+  * any other agent: its `who.reference` as `reference`, its `who.display` as `name`, or both
 * `location`: the report's location.
 * `prescription`, `patient`, `practitioner`: the `MedicationRequest`, `Patient`, and `Practitioner` that the event references in `entity[]`.
   The `name` of a prescription is its medication's name.
@@ -287,7 +290,7 @@ To keep a spreadsheet from running a cell as a formula, the module adds a leadin
 <summary>Error Responses</summary>
 
 * `403`: the request has no acting user, or the acting user is not an administrator or an approver at the location.
-  The module checks this before it looks for reports, so a caller without access gets `403` also for a `Location` that has no reports.
+  The module checks this before it looks for reports, so a caller without access gets `403` even for a `Location` that has no reports.
 * `404`: the module has no report of the location for that date.
 * `422`, in any of these cases:
   * the date in the path is not written as `YYYY-MM-DD`
