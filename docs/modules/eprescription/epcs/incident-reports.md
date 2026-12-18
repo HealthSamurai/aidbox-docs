@@ -4,7 +4,7 @@ description: List and download the daily EPCS incident reports of a location, an
 
 # Incident Reports
 
-The module generates an **incident report** every day for each `Location` that has an [EPCS access permission](access-management/README.md), and goes on after the `Location` is deleted.
+The module generates an **incident report** every day for each `Location` that has an [EPCS access permission](access-management/README.md), and keeps generating them after the `Location` is deleted.
 The report lists the day's auditable EPCS events at that location for its [access managers](access-management/README.md) to review.
 
 ## What a Report Lists
@@ -89,9 +89,9 @@ Query parameters:
 `rows` has one row per date, newest first, from the location's earliest report to the later of:
 
 * the latest day that has ended
-* the date of the location's latest report.
-  After you change `REPORTS_TIMEZONE` to a zone further west, this date can be after the latest day that has ended.
+* the date of the location's latest report
 
+After you change `REPORTS_TIMEZONE` to a zone further west, the latest report's date can be after the latest day that has ended.
 `from` and `to` narrow these dates.
 `total` counts the rows on all pages.
 A location without a report has no rows.
@@ -473,9 +473,10 @@ GET /fhir/DocumentReference?type=urn:app:aidbox:e-prescriptions%7Cincident-repor
 Put a `\` before each `,`, `$`, `|`, and `\` in the `Location` id, so that the search matches only that id.
 
 The search also returns any other `DocumentReference` stored with this type and identifier.
-The module's reports are the ones whose id starts with `incident-report-`, which [Protect the EPCS Records](enable-epcs.md#protect-the-epcs-records) keeps your clients from writing.
+The module's reports are the ones whose id starts with `incident-report-`.
+[Protect the EPCS Records](enable-epcs.md#protect-the-epcs-records) shows how to keep your clients from writing such ids.
 
-The reports hold patient names and security events, so don't let any other policy grant direct read access to these resources.
+The reports hold patient names and security events, so grant direct read access to these resources only to your back-office systems.
 Your users read the reports through the routes above.
 
 Keep the stored reports readily retrievable for at least two years from their creation ([21 CFR 1311.305](https://www.ecfr.gov/current/title-21/section-1311.305)), and longer where other rules require it.
@@ -493,7 +494,8 @@ GET /fhir/EPrescriptionSchedulerJob?taskName=generate-incident-reports&status=fa
 ```
 
 `statusReason` of a failed run summarizes the failure:
-- when reports failed: the number of locations whose reports failed, and up to five of their ids, each with the first date that failed when it is known
-- otherwise: why the run generated no report, such as a failed Aidbox search
+
+* when reports failed: the number of locations whose reports failed, and up to five of their ids, each with the first date that failed when it is known
+* otherwise: why the run generated no report, such as a failed Aidbox search
 
 The module logs an error for each location whose report failed, with the reason.
