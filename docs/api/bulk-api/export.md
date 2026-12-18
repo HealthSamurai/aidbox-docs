@@ -8,14 +8,14 @@ The `$export` operation implements the [FHIR Bulk Data Export](https://hl7.org/f
 
 Aidbox supports three export levels: patient-level, group-level, and system-level. When you submit an export request, the server processes it asynchronously and returns a status URL. You can poll this URL to check when the export completes. Once finished, the status endpoint provides signed URLs to download the exported files from your configured cloud storage.
 
-Aidbox runs each export as background tasks on its task scheduler, one task per resource type. Each Aidbox instance connected to the database runs up to [`BOX_SCHEDULER_EXECUTORS`](../../reference/all-settings.md#scheduler-executors) tasks at once (default: 4), so several exports run in parallel. When every thread is busy, a new export waits in a queue, and the tasks of running and queued exports take turns, one resource type at a time. If an instance stops mid-export, Aidbox exports the resource type it was working on again 30 to 40 minutes later, on any running instance, and the export continues. Aidbox doesn't export the finished types again.
+Aidbox runs each export as background tasks on its task scheduler, one task per resource type. Each Aidbox instance connected to the database runs up to [`BOX_SCHEDULER_EXECUTORS`](../../reference/all-settings.md#scheduler-executors) tasks at once (default: 4). Aidbox schedules all tasks of an export when it accepts the export, so the resource types of an export run in parallel, and a later export waits in a queue until the tasks scheduled before it have started. If an instance stops mid-export, Aidbox exports the resource types it was working on again 30 to 40 minutes later, on any running instance, and the export continues. Aidbox doesn't export the finished types again. If a resource type fails, the export fails, and Aidbox drops the types still waiting in the queue.
 
 {% hint style="info" %}
 Since version 2612. Earlier versions run one export at a time per instance and reject another one with `429 Too Many Requests`.
 {% endhint %}
 
 {% hint style="info" %}
-Exports share the scheduler threads with other async operations such as `$purge`, so while every thread runs an export task, other async operations wait for a free thread. Raise `BOX_SCHEDULER_EXECUTORS` if you run several exports at once.
+Exports share the scheduler threads with other async operations such as `$purge`. One export can run a task on every thread, so other exports and async operations wait for a free thread. Raise `BOX_SCHEDULER_EXECUTORS` if you run several exports at once.
 {% endhint %}
 
 ## Cloud storage setup
@@ -274,12 +274,12 @@ Aidbox extensions add more parameters where they apply: `consentStrategy` / `con
 | --------------- | ----------- |
 | `_outputFormat` | Specifies the format in which the server generates files. Default: `application/fhir+ndjson`. Canonical values are `application/fhir+ndjson` (generates `.ndjson` files) and `application/fhir+ndjson+gzip` (generates compressed `.ndjson.gz` files). |
 | `_type`         | Comma-separated list of resource types to include in the export. Only the specified types will be exported. |
-| `_since`        | Includes only resources whose **last modification time** is **after** the given instant (`ts > _since`). ISO 8601 format. |
-| `_until`        | Includes only resources whose **last modification time** is **before** the given instant (`ts < _until`). ISO 8601 format. Together with `_since`, this defines an open window on the modification timestamp. |
+| `_since`        | Includes only resources whose **last modification time** is **after** the given instant (`ts > _since`). A FHIR instant (`2024-06-01T00:00:00Z`); a POST body takes it as `valueInstant`. System- and patient-level GET also take a full date (`2024-06-01`). Aidbox answers **422** to a year or a year-month. |
+| `_until`        | Includes only resources whose **last modification time** is **before** the given instant (`ts < _until`). A FHIR instant (`2024-06-01T00:00:00Z`); a POST body takes it as `valueInstant`. System- and patient-level GET also take a full date (`2024-06-01`). Aidbox answers **422** to a year or a year-month. Together with `_since`, this defines an open window on the modification timestamp. |
 | `_typeFilter`   | Restricts exported rows using FHIR search criteria **per resource type**, in the form `ResourceType?searchParams` (same idea as the [FHIR Bulk Data `_typeFilter`](https://hl7.org/fhir/uv/bulkdata/export.html) parameter). You may repeat `_typeFilter` multiple times. Multiple filters for the **same** resource type are combined with **OR**. If `_type` is present, every type used in `_typeFilter` must also appear in `_type`; types listed in `_type` but without a filter are exported in full. Standard FHIR search parameters such as `_id` are allowed. Not allowed inside the search part: `_sort`, `_count`, `_page`, `_total`, `_summary`, `_elements`, `_include`, `_revinclude`, `_has`, `_assoc`, `_with`. |
 | `_elements`     | Restricts each exported resource to the listed elements plus mandatory ones (`resourceType`, `id`, `meta`). Filtered resources are tagged with `SUBSETTED` in `meta.tag`. Elements use the form `ElementName` (applies to all resource types) or `ResourceType.ElementName` (applies only to that type). By default only root-level elements are allowed; nested paths such as `name.given` can be enabled with a setting (see [Nested elements](#nested-elements)). You can combine forms. Repeat the parameter or use comma-separated values. See [Element filtering](#element-filtering). |
 | `patient`       | Restricts the export to specific patients. **GET:** comma-separated patient **ids** (not full references), e.g. `patient=pt-1,pt-2`. Supported only on **patient-level** GET. **POST:** repeat a `parameter` named `patient`, each with `valueReference.reference` set to `Patient/{id}`. Supported on **patient-level** and **group-level** POST; for group export, every listed patient must exist and be a **member** of that group. |
-| `onPatientError` | Controls behavior when a `patient` reference is malformed, points at a non-existent Patient, or names a Patient that is not a member of the requested Group. `fail` (default): abort with **422**. `ignore`: drop the offending refs, proceed with the rest, and record each dropped ref as an inline `OperationOutcome` warning in `BulkExportStatus.params.patient-errors`. See [Lenient patient handling](#lenient-patient-handling). |
+| `onPatientError` | Controls behavior when a `patient` reference is malformed, points at a non-existent Patient, or names a Patient that is not a member of the requested Group. `fail` (default): abort with **422**. `ignore`: drop the offending refs, proceed with the rest, and record each dropped ref as an inline `OperationOutcome` warning in `params.patient-errors` of the export status. See [Lenient patient handling](#lenient-patient-handling). |
 
 ### POST with a Parameters body (patient and group)
 
@@ -376,7 +376,7 @@ GET /fhir/$export-status/<id>
 
 **Headers**
 
-* `X-Progress`: `queued` until the export starts, `in progress` while Aidbox exports the first resource type, then the current type, for example `exporting Observation (2 of 5)`. When every scheduler thread is busy, the task for the current type may still wait for a thread.
+* `X-Progress`: `queued` until a task of the export starts, then the number of exported resource types, for example `2 of 5 types exported`.
 * `Retry-After`: seconds to wait before polling again (`5`)
 {% endtab %}
 
@@ -411,7 +411,9 @@ GET /fhir/$export-status/<id>
 {% endtab %}
 {% endtabs %}
 
-To cancel an export, send a DELETE request to the status endpoint. Aidbox removes the export status at once, so polling it afterwards returns `404`. The resource type Aidbox exports at that moment still finishes uploading, files already uploaded stay in your storage, and Aidbox exports no further types. `POST /$async-operations/<id>/$cancel` cancels the export the same way.
+Aidbox builds the status from the export's tasks and signs the output URLs each time you read it. Since version 2612, Aidbox stores no BulkExportStatus resource for an export, so read the status through `$export-status`.
+
+To cancel an export, send a DELETE request to the status endpoint. Aidbox cancels the export at once, so polling it afterwards returns `404`. The resource types Aidbox exports at that moment still finish uploading, files already uploaded stay in your storage, and Aidbox exports no further types. `DELETE /fhir/$async/<id>` and `POST /$async-operations/<id>/$cancel` cancel the export the same way.
 
 {% tabs %}
 {% tab title="Request" %}
@@ -459,7 +461,7 @@ Prefer: respond-async
 
 The status endpoint works the same way as patient-level export. Poll `/fhir/$export-status/<id>` to check progress, and send a DELETE request to cancel.
 
-Aidbox reads the Group's members once, when the export starts. Members added to or removed from the Group later don't change an export that is already running.
+Aidbox records the Group's version when it accepts the export, and every resource type reads the members of that version. Members added to or removed from the Group later don't change the export. If the Group changes during the export and its history doesn't keep the recorded version, the export fails.
 
 ## System-level export
 
@@ -636,7 +638,7 @@ Consent resources must have:
 - `provision.period` with `start` and `end` covering the current date
 - `meta.profile` matching `consentProfile` (if specified)
 
-Aidbox checks Consents once, when the export starts, so the current date is the export's start date. A Consent created or changed later doesn't affect an export that is already running.
+Aidbox checks Consents for each resource type, with the time it accepted the export as the current date. A Consent created or changed during the export applies to the resource types Aidbox exports after the change.
 
 For **opt-in**, the Consent must also have `provision.actor` entries with:
 
@@ -771,7 +773,7 @@ Set `onPatientError=ignore` to switch to lenient behavior. Accepted on **Group**
 | `onPatientError` | Behavior |
 | ---------------- | -------- |
 | `fail` (default) | Abort with **422** if any `patient` reference fails validation. |
-| `ignore`         | Drop the offending references, proceed with the rest, and record each dropped reference as an inline `OperationOutcome` in `BulkExportStatus.params.patient-errors`. |
+| `ignore`         | Drop the offending references, proceed with the rest, and record each dropped reference as an inline `OperationOutcome` in `params.patient-errors` of the export status. |
 
 ### Drop categories
 
@@ -787,7 +789,7 @@ Each dropped reference produces one `OperationOutcome` with a single warning iss
 
 ### Empty result
 
-If every requested `patient` reference is dropped, the server still returns **202** with a `Content-Location` header. The synthesized status is `completed` with an empty `output[]` and the warnings in `params.patient-errors`. No async export job runs.
+If every requested `patient` reference is dropped, the server still returns **202** with a `Content-Location` header. The export has no resource types to export: its status becomes `completed` with no `output` and the warnings in `params.patient-errors`.
 
 ### Example
 
@@ -815,7 +817,7 @@ Prefer: respond-async
 ```
 {% endtab %}
 
-{% tab title="BulkExportStatus on completion" %}
+{% tab title="Status on completion" %}
 ```json
 {
   "resourceType": "BulkExportStatus",
@@ -963,7 +965,7 @@ Aidbox uploads no archive and adds no extension when none of the exported resour
 This works at patient, group, and system level, for both the FHIR (`/fhir/...`) and the Aidbox format.
 
 {% tabs %}
-{% tab title="BulkExportStatus on completion" %}
+{% tab title="Status on completion" %}
 ```json
 {
   "status": "completed",
