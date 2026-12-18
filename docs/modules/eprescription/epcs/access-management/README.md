@@ -57,3 +57,4 @@ The Aidbox App exposes the operations under `/e-prescription/access/epcs`:
 The operations work whether or not controlled-substance prescribing is enabled, so you can set up access managers and prescribers ahead of time.
 
 Each operation returns `400` for a `User`, `Location`, or access-change request id longer than 256 characters.
+A request without an [acting user](configure-access-policies.md#acting-user) gets `403` instead.
