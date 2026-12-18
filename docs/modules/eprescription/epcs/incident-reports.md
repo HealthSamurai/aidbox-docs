@@ -411,7 +411,7 @@ It never changes or deletes a stored report.
 ```json
 {
   "resourceType": "DocumentReference",
-  "id": "incident-report-455aae3d-b88e-3d14-82c6-3dc8ad653fb7",
+  "id": "incident-report-7a7c7a70-e1ff-3b9b-b920-0d55fcba7b82",
   "status": "current",
   "docStatus": "final",
   "type": {
@@ -433,7 +433,7 @@ It never changes or deletes a stored report.
     {
       "attachment": {
         "contentType": "application/json",
-        "url": "Binary/incident-report-payload-455aae3d-b88e-3d14-82c6-3dc8ad653fb7"
+        "url": "Binary/incident-report-payload-7a7c7a70-e1ff-3b9b-b920-0d55fcba7b82"
       }
     }
   ]
@@ -467,6 +467,9 @@ GET /fhir/DocumentReference?type=urn:app:aidbox:e-prescriptions%7Cincident-repor
 ```
 
 Put a `\` before each `,`, `$`, `|`, and `\` in the `Location` id, so that the search matches only that id.
+
+The search also returns any other `DocumentReference` stored with this type and identifier.
+The module's reports are the ones whose id starts with `incident-report-`, which [Protect the EPCS Records](enable-epcs.md#protect-the-epcs-records) keeps your clients from writing.
 
 The reports hold patient names and security events, so don't let any other policy grant direct read access to these resources.
 Your users read the reports through the routes above.
