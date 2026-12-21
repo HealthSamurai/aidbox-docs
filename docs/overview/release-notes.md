@@ -14,6 +14,9 @@ Work in progress: this section lists changes in the `edge` channel and grows unt
 
 **Features**
 
+* **[Full FHIR resources in Data Lakehouse](../tutorials/subscriptions-tutorials/data-lakehouse-aidboxtopicdestination.md#complete-fhir-resources).** The Data Lakehouse destination can now stream complete FHIR resources to Delta tables without a ViewDefinition. Each row contains the FHIR JSON and resource metadata.
+* **[Audit events in Data Lakehouse](../tutorials/security-access-control-tutorials/how-to-subscribe-to-audit-events.md#send-audit-events-to-a-delta-table).** The Data Lakehouse destination now supports the `AuditEventsR4BALP` topic.
+* **[Azure Databricks support](../tutorials/subscriptions-tutorials/data-lakehouse-aidboxtopicdestination.md#aidboxtopicdestination-parameters).** The `managed-zerobus` write mode now supports Azure Databricks in addition to AWS.
 * **[Filter audit events by client or user](../access-control/audit-and-logging.md#filter-by-client-or-user)**: destinations of the audit events topic accept the `agent` filter parameter with `eq` and `ne`. It matches the client id or the user identifier of the request: `"comparator": "ne"` with `"value": "migration"` drops the events of the `migration` client, and Aidbox skips building them.
 * **[`$everything` paging and filters](../api/rest-api/everything-on-patient.md#paging)**: `$everything` returns the result page by page. `_count` sets the number of resources in a Bundle across all resource types, and the `next` link with `_page_token` gives the next page. `_type` selects the resource types, and `start` and `end` select the resources by [care date](../api/rest-api/everything-on-patient.md#care-dates).
 
