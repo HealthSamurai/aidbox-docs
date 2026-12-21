@@ -1,4 +1,5 @@
 ---
+title: "FHIR Search: Parameters, Modifiers, Chaining"
 description: Search FHIR resources using parameters, modifiers, chaining, includes, and pagination in Aidbox.
 ---
 

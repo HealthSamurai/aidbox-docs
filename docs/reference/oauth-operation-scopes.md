@@ -26,6 +26,8 @@ These scopes are included in the `scope` claim of the JWT token alongside standa
 scope: "openid fhirUser patient/Patient.r aidbox_graphql aidbox_viewdefinition_run"
 ```
 
+You can also require scopes for your own operations, see [Scopes for custom operations](#scopes-for-custom-operations).
+
 ## GraphQL scope
 
 The `aidbox_graphql` scope controls access to the `/$graphql` endpoint.
@@ -165,3 +167,43 @@ Token scope: `openid fhirUser patient/Patient.r`
 ```
 {% endtab %}
 {% endtabs %}
+
+## Scopes for custom operations
+
+When SMART on FHIR access control is active, Aidbox rejects a request to a custom [Operation](system-resources-reference/core-module-resources.md#operation) with `403 Forbidden`, because SMART scopes cover only the standard FHIR interactions. To allow it, list the scopes that grant access to the operation in `Operation.scope`:
+
+```json
+PUT /Operation/patient-summary
+content-type: application/json
+
+{
+  "resourceType": "Operation",
+  "id": "patient-summary",
+  "request": ["get", "fhir", "Patient", {"name": "resource/id"}, "$summary"],
+  // action or app as in any other custom operation
+  "scope": ["patient_summary"]
+}
+```
+
+A token can call `GET /fhir/Patient/{id}/$summary` only if its `scope` claim contains `patient_summary`:
+
+```
+scope: "openid fhirUser patient_summary user/Patient.rs"
+```
+
+Aidbox checks `Operation.scope` as follows:
+
+* The token must carry **every** scope listed in `Operation.scope`. With `"scope": ["scope_a", "scope_b"]`, a token with only `scope_a` is rejected.
+* Scopes are compared as **exact strings**. `Operation.scope` may list a SMART scope such as `user/*.rs`, but then a token with `user/*.read`, `user/*.r user/*.s`, or `user/Patient.rs` is rejected, even though they grant the same or narrower access. A dedicated scope name like `patient_summary` avoids this.
+* An operation without `Operation.scope` is rejected for every token with SMART scopes.
+* The check applies only when SMART on FHIR access control is active, i.e. the token has `atv: 2` and a `scope` claim. Otherwise only [Access Policies](../access-control/authorization/access-policies.md) decide.
+
+`Operation.scope` only unlocks the endpoint. The SMART resource scopes of the token still apply to the data the operation reads: with `patient_summary user/Patient.rs`, an operation that reads Observations gets none of them. A SMART scope listed in `Operation.scope` keeps granting its resource permissions too (since 2609). As with the scopes above, an AccessPolicy that permits the request is still required.
+
+| Token scope | `Operation.scope` | Result |
+| --- | --- | --- |
+| `patient_summary user/Patient.rs` | `["patient_summary"]` | `200`, data limited by `user/Patient.rs` |
+| `user/Patient.rs` | `["patient_summary"]` | `403` |
+| `scope_a user/*.rs` | `["scope_a", "scope_b"]` | `403` |
+| `user/*.read` | `["user/*.rs"]` | `403` |
+| `user/*.rs` | not set | `403` |

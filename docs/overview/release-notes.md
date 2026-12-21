@@ -6,21 +6,94 @@ description: >-
 
 # Release Notes
 
-## November 2026 _`edge`_
+## December 2026 _`edge`_
+
+{% hint style="info" %}
+Work in progress: this section lists changes in the `edge` channel and grows until the 2612 release.
+{% endhint %}
+
+**Features**
+
+* **[Filter audit events by client or user](../access-control/audit-and-logging.md#filter-by-client-or-user)**: destinations of the audit events topic accept the `agent` filter parameter with `eq` and `ne`. It matches the client id or the user identifier of the request: `"comparator": "ne"` with `"value": "migration"` drops the events of the `migration` client, and Aidbox skips building them.
+* **[`$everything` paging and filters](../api/rest-api/everything-on-patient.md#paging)**: with `_count`, `$everything` returns the result page by page. `_count` sets the number of resources in a Bundle across all resource types, and the `next` link with `_page_token` gives the next page. The [`fhir.everything.max-count`](../reference/all-settings.md#fhir.everything.max-count) setting, with no value by default, sets the maximum `_count` and makes `_count` required. `_type` selects the resource types, and `start` and `end` select the resources by [care date](../api/rest-api/everything-on-patient.md#care-dates).
+* **[Bulk export on the task scheduler](../api/bulk-api/export.md)**: `$export` runs an export as tasks on the async task scheduler, one task per resource type, on any Aidbox instance connected to the database. The resource types of an export run in parallel, up to `BOX_SCHEDULER_EXECUTORS` tasks per instance, and later exports wait in a queue. Before, an instance ran one export and rejected another with `429`. If an instance stops, the export continues 30 to 40 minutes later without exporting the finished types again. The status endpoint reports progress in the `X-Progress` header.
+
+**Bug fixes and improvements**
+
+* The [CapabilityStatement](../api/rest-api/other/capability-statement.md#software) now has `software`, with `name: Aidbox` and the running Aidbox version. FHIR clients that identify a server by `software.name` showed Aidbox as an unknown server. The TerminologyCapabilities from `GET /fhir/metadata?mode=terminology` carries the same `software` and passes `$validate`: before, it failed the `tcp-2` and `tcp-4` invariants and had an empty `codeSystem` array.
+* Fixed `$everything` and compartment search, such as `GET /fhir/Patient/<id>/Condition`, returning resources that refer to another resource type with the same id: for `Patient/123`, an Observation with the performer `Practitioner/123`. Aidbox matches a reference by type and id.
+* `$everything` writes one [AuditEvent](../access-control/audit-and-logging.md#audit-coverage) per request: `PatientQuery` with the patient for `Patient/<id>/$everything`, `Query` for other compartments. Before, it wrote none, and the organization API wrote one per internal search, with the internal query in `entity.description`.
+* Bulk `$export` to Azure uploads each file in 32 MiB blocks. Before, Aidbox held the whole file in memory and sent it in one request, which Azure limits to 5000 MiB.
+
+**Changes and deprecations**
+
+* **BREAKING:** `_count` of `$everything` sets the number of resources in a Bundle across all resource types. Before, it limited each resource type, and the Bundle had no `next` link. A client that passes `_count` gets the first page now: follow the `next` link until a Bundle comes without one.
+* **BREAKING:** `$everything` answers `400` to an unknown resource type in `_type` and to a parameter other than `_type`, `start`, `end`, `_since`, `_count`, `_page_token`, `_timeout`, `_elements`, `_summary`, `_format`, and `_pretty`, such as `_include` or a search parameter. Before, Aidbox passed every parameter to the search of each resource type.
+* **BREAKING:** Aidbox answers `422` to bulk `$export` through the [API constructor ACL](../deprecated/deprecated/zen-related/access-control-lists-docs-acl.md) engines `aidbox.rest.acl/*-bulk-export` and `aidbox.rest.consent.alpha/*-bulk-export`. Aidbox runs an export as tasks without the request, so it can't apply the engine's filter or Consent to them. A `:cond-filter` case that resolves to `:allow-all` applies no filter, so Aidbox still exports through it.
+* **BREAKING:** Aidbox stores no BulkExportStatus resource for a bulk `$export`: [`$export-status`](../api/bulk-api/export.md#patient-level-export) builds the status from the export's tasks. `GET /BulkExportStatus/<id>` and BulkExportStatus search return only exports started before 2612. Read the status of an export with `GET /fhir/$export-status/<id>`.
+* `$everything` without `_count` returns the whole result in one Bundle, unless [`fhir.everything.max-count`](../reference/all-settings.md#fhir.everything.max-count) is set. Before, Aidbox returned at most [`fhir.search.default-params.count`](../reference/all-settings.md#fhir.search.default-params.count) resources of each type, `100` by default: a patient with 150 Observations got 100 of them. Responses for patients with a lot of data get larger: pass `_count` to read them page by page.
+* `$everything` returns the error of a failed search, such as a timeout, with no resources. Before, it returned `200` without the resource type whose search failed.
+* Bulk `$export` uploads files to S3 in 32 MiB parts instead of 100 MiB. S3 allows 10,000 parts, so the file of one resource type is limited to about 312 GiB, down from about 976 GiB.
+* [Group `$export`](../api/bulk-api/export.md#group-level-export) reads the members of the Group version that Aidbox recorded when it accepted the export, and checks [Consents](../api/bulk-api/export.md#consent-based-patient-filtering) for each resource type. Before, Aidbox read the members and checked Consents once, when the export started. A Consent changed during an export applies to the resource types Aidbox exports after the change.
+* An `$export` that runs while you upgrade to 2612 stays `in-progress`. Delete it with `DELETE /fhir/$export-status/<id>` and start it again.
+
+## November 2026 _`latest, 2611, LTS`_
 
 **Features**
 
 * **[Organization-scoped batch validation](../modules/profiling-and-validation/batch-resource-validation.md#organization-scoped-runs)**: with OrgBAC enabled, `POST /Organization/<org-id>/fhir/<type>/$batch-validate` validates the resources of the organization and its nested organizations. A run resolves references as the organization's API does, and the organization that started it or a root client can read and cancel it.
+* **[Databricks Lakebase with an Azure managed identity](../deployment-and-maintenance/deploy-aidbox/run-aidbox-on-managed-postgresql.md#use-an-azure-managed-identity)**: on Azure Databricks, set `BOX_DB_DATABRICKS_IDENTITY=azure-managed-identity` and Aidbox gets Lakebase credentials as an Azure managed identity, such as an AKS workload identity, instead of a service principal with an OAuth secret. `BOX_DB_RO_REPLICA_DATABRICKS_IDENTITY` does the same for the read-only replica.
+* **[Compartment settings](../access-control/authorization/scoped-api/compartments-api.md)**: the `fhir.compartment.*` settings (`patient`, `encounter`, `related-person`, `practitioner`, `device`, `group`) select each compartment by canonical URL (`url` or `url|version`). The default is the FHIR core compartment. Aidbox logs a warning at startup and on first use when a setting doesn't resolve or points at a CompartmentDefinition with another `code`, and `$everything` and compartment search answer `500` instead of returning only the focal resource.
+* **[PKCE for external identity providers](../access-control/authentication/sso-with-external-identity-provider.md)**: "Sign in with …" through an external IdentityProvider now always uses the PKCE flow (`S256`). Aidbox keeps the `state` and the code verifier in an encrypted, short-lived cookie and rejects a callback whose `state` doesn't match.
+* **[`$evaluate-measure`](../modules/sql-on-fhir/operation-evaluate-measure.md)**: the `Measure/<id>/$evaluate-measure` and `Measure/$evaluate-measure?measure=<canonical>` operations compute a MeasureReport from a [SQLQuery Library](../modules/sql-on-fhir/operation-sqlquery-run.md#sqlquery-library). Each population of the Measure points at a boolean column of the Library result, and Aidbox counts the rows of each population for the period from `periodStart` to `periodEnd`. The operations support proportion and cohort scoring, `subject` and `population` reports, and Measures from FHIR packages in the Artifact Registry. With the `x-use-ro-replica` header, they run on the read-only replica.
+* **Measure cells in Aidbox UI notebooks**: a `measure` cell runs [`$evaluate-measure`](../modules/sql-on-fhir/operation-evaluate-measure.md) for a Measure, a period, and an optional subject, and renders the MeasureReport as a summary or an individual report.
+* **[Multibox manager API](../configuration/configure-aidbox-and-multibox.md#multibox-manager-api)**: the Multibox manager serves FHIR CRUD, search, history, batch, and transaction under `/fhir`, and RPC at `POST /fhir/rpc`. The manager reads its [init bundle](../configuration/init-bundle.md#init-bundle-in-multibox) from `MULTIBOX_INIT_BUNDLE`, and boxes keep reading `BOX_INIT_BUNDLE`. 2610.1 has the variable split too.
+* **[PostgreSQL 19](../database/postgresql-requirements.md#version-compatibility)**: Aidbox runs its test suite on PostgreSQL 19. PostgreSQL 19 classifies characters for full-text search and `pg_trgm` by the locale provider, so if you upgrade a database with an ICU or builtin locale through `pg_upgrade`, reindex its trigram indexes.
+
+**Forms**
+
+* The form renderer is built into Aidbox UI and Aidbox Notebooks. The resource editor previews a Questionnaire or a QuestionnaireResponse, and a `questionnaire` cell in a notebook renders one, runs `$populate` and `$extract`, and shows the resulting Bundle without saving it.
+* `$questionnaire-package` sets `fullUrl` on every Bundle entry: `<base-url>/fhir/<type>/<id>` for stored resources and a `urn:uuid:` for the draft QuestionnaireResponse.
+* Forms evaluate FHIRPath with the FHIR model that Aidbox has loaded. Before, Aidbox downloaded `hl7.fhir.r4.core` for forms from a public registry on first use and ignored `BOX_FHIR_NPM_PACKAGE_REGISTRY`. Behind an egress allowlist the download failed: `$validate-response` and `$submit` rejected valid responses with `422 Answer is required`, `calculatedExpression` returned nothing, and liquid `$render` failed with `500`.
+* Errors from the external endpoints of an SDCConfig, such as a DTR token endpoint or an external FHIR server, say `Endpoint answered with status <N>: <url>` and keep the OperationOutcome issues of the endpoint. Before, they said `Problems with reaching endpoint`.
+* NHS design system: display items get no number, "Question N of M" counts answerable items, and the review page numbers its questions.
+* Removed the experimental speech-to-text widget. Items with its item control render as a text area.
 
 **Bug fixes and improvements**
 
+* Fixed `GET /fhir/metadata` in [FHIR compliant mode](../reference/all-settings.md#fhir.compliant-mode) listing no `supportedProfile` or `profile` for any resource type, so the profiles of installed IGs such as US Core were missing from the [CapabilityStatement](../api/rest-api/other/capability-statement.md). Aidbox now lists every StructureDefinition of the type in `supportedProfile` and sets `profile` to the base one.
+* Fixed startup and audited writes failing with `Too many candidates of CompartmentDefinition for code: Patient` when the FHIR Artifact Registry held two rows for the core Patient compartment, for example after the core package was installed twice. `Device/[id]/$everything` no longer fails the same way because of the core `CompartmentDefinition/example`, which also has `code: Device`.
 * Fixed PATCH of resources stored in the [FHIR Artifact Registry](../artifact-registry/artifact-registry-overview.md) failing with `500 Resource violates unique constraint`. This affected CodeSystem, ValueSet, and ConceptMap with the `hybrid` or `local` terminology engine, and Library, ViewDefinition, SearchParameter, StructureDefinition, and the other Artifact Registry resources with any engine. The fix covers JSON Patch, FHIRPath Patch, Merge Patch, and PATCH entries in transaction and batch bundles. Before 2605, the same PATCH returned `404` (resource not found).
+* Fixed `Prefer: return=minimal` dropping the `OperationOutcome` from error responses, so a failed transaction, an unsupported bundle type, or a CRUD `4xx` such as a stale `If-Match` returned an empty body. `return=minimal` now empties only successful responses, as FHIR requires. `return=hs-headers-only` still returns an empty body for any status.
+* [PATCH](../api/rest-api/crud/patch.md) can't change the `id` or `resourceType` of a resource. Before, a patch to `Patient/pt-1` that set `id` to `pt-2` created or overwrote `Patient/pt-2`. Aidbox answers `400` with an `invalid` OperationOutcome and writes nothing.
+* Fixed [raw Binary](../api/rest-api/other/binary.md#create-and-update) `POST` and `PUT` with `Content-Type: text/plain` failing with `500 Stream is closed`. Content types that Aidbox parses before routing, such as YAML, EDN, `multipart/form-data`, and `application/x-www-form-urlencoded`, answer `415` instead of `500`.
+* Fixed validation against a profile that has several versions in the [Artifact Registry](../artifact-registry/artifact-registry-overview.md#versioning-strategy). An unversioned `meta.profile` could resolve to the version that a pod had compiled first, so pods validated the same resource in different ways. Aidbox resolves it to the current version.
+* Slicing discriminators with `ofType()` on a choice element, such as `content.ofType(Attachment).contentType`, match their slices. Before, closed slicing rejected every element with `unmatched-element-in-closed-slicing`.
+* [`_elements`](../api/rest-api/fhir-search/searchparameter.md#_elements) treats an element and its primitive extension as one: `_elements=birthDate` returns `_birthDate` too, and `_elements=-birthDate` drops both.
+* Search errors that answered `500`, such as `_revinclude=*`, a malformed `_timeout`, or an unbalanced `_text` or `_content` expression, answer an `invalid` OperationOutcome: `400` in [FHIR compliant mode](../reference/all-settings.md#fhir.compliant-mode), `422` otherwise.
+* Fixed [Group `$export`](../api/bulk-api/export.md#group-level-export) with a scoped token ignoring `_type` and exporting the types of the scope instead. `_type` selects the types, and the scope limits the export when `_type` is absent. A `_type` outside the scope answers `403`. Only scopes with read access count, so `openid` or `system/Observation.write` no longer changes what Aidbox exports.
+* [Consent-based patient filtering](../api/bulk-api/export.md#consent-based-patient-filtering) treats a missing `provision.period` bound as open and includes the whole last day, month, or year of an `end` given as a date. Before, a Consent without `start` or `end` never matched. 2610.2 has the fix too.
+* Fixed the full poll of [AidboxTopicDestination](../modules/topic-based-subscriptions/aidbox-topic-based-subscriptions.md) events, which could run for hours under vacuum lag, hold back vacuum, and stall delivery. Aidbox cancels a full poll after 5 minutes and starts the next one 10 minutes later.
+* Faster writes through the [organization API](../access-control/authorization/scoped-api/organization-based-hierarchical-access-control/README.md) on large organization trees. The reference check sends the ids of descendant organizations as one array parameter, so PostgreSQL reuses the query plan.
+* Faster CodeSystem read and search for large terminologies in the Artifact Registry.
+* With [`observability.disable-health-logs`](../reference/all-settings.md#observability.disable-health-logs) on, Aidbox doesn't export traces of `/health` requests either.
+* Aidbox logs SQL queries longer than 10 seconds (`db/q` events) at the `warn` level.
+* A Patient compartment parameter that matches no SearchParameter, such as one backed by an Aidbox `Search`, no longer fails writes with `500 Search parameter '<p>' is not found` when the audit log is on. Audit, SQL on FHIR, and SMART skip the parameter and log `compartment-param-skipped`. 2610.1 has the fix too.
+* The image [SBOM](supply-chain-security.md#software-bill-of-materials-sbom) keeps the CPE of each component, so a scan of the SBOM reports the same vulnerabilities as a scan of the image.
+* Security fixes. 2610.4, 2609.7, 2608.10, 2607.9, 2606.10, 2605.17, 2604.5, 2603.2, 2602.7, 2601.4, 2512.12, 2511.6, 2510.6, 2509.6, 2508.6, and 2507.13 have them too.
 
 **Changes and deprecations**
 
-* Removed the legacy `AidboxJob` scheduler: existing jobs no longer run, and `AidboxJob/<id>/$run` and `$stop` return `404`. `AidboxJob` and `AidboxJobStatus` moved to `io.health-samurai.legacy` and keep CRUD and search.
+* **BREAKING:** sign-in through an external identity provider requires Aidbox to be served over HTTPS (`http://localhost` still works for local development). The OAuth transaction cookie is `Secure`, so browsers don't send it back over plain HTTP, and the callback fails with `400 OAuth transaction cookie is missing or invalid`.
+* Aidbox no longer picks a CompartmentDefinition by `code`. On upgrade, a box with an uploaded `code: Patient`, `Encounter`, `RelatedPerson`, `Practitioner`, or `Device` compartment goes back to the FHIR core one for `$everything`, compartment search, audit, `$purge`, bulk export, SQL on FHIR, and SMART Health Cards, without an error. To keep your compartment, set its [`fhir.compartment.*`](../access-control/authorization/scoped-api/compartments-api.md) setting to its URL. If it reuses the FHIR core URL, such as `http://hl7.org/fhir/CompartmentDefinition/patient`, give it a URL of your own first. Aidbox ignores compartments with other codes, such as `Organization`.
+* **BREAKING:** a SMART write to a resource that the token can read but not write answers `403`. Before, PATCH and a DELETE outside the `d` filter answered `404`, and PUT with `If-Match` answered `412`. With a write-only scope (no `r`), PATCH answers `200` with an empty body, DELETE answers `204` without the deleted resource, and PATCH errors don't quote the stored resource.
+* [Conditional create](../api/rest-api/crud/create.md#conditional-create) with no match and a body `id` that already exists answers `409 Conflict` and leaves the stored resource unchanged. Before, it overwrote the stored resource.
+* A create with a duplicate `id` answers `409` with the diagnostics `Resource violates unique constraint` instead of the PostgreSQL error text.
+* Resource types that the [Artifact Registry](../artifact-registry/artifact-registry-overview.md) manages, such as StructureDefinition, SearchParameter, and Library (and CodeSystem, ValueSet, and ConceptMap with the `hybrid` or `local` terminology engine), answer `422 not-supported` on `_history` and vread, and when a search names them as an `_include` target. A new database has no legacy tables for these types, so SQL that reads `structuredefinition` or `searchparameter` fails there.
+* The `aidboxone` image runs on Liberica JRE 27.0.1.1, which has the fix for CVE-2026-114938 (Java4Shell).
+* The `aidboxone` image no longer includes Node.js and npm.
 
-## October 2026 _`latest, 2610`_
+## October 2026 _`stable, 2610`_
 
 *   Aidbox FHIR server
 
@@ -72,7 +145,7 @@ description: >-
 
     * Health Samurai no longer publishes the standalone `healthsamurai/formbox` image. Formbox ships in the Aidbox image (`healthsamurai/aidboxone`).
 
-## September 2026 _`stable, 2609`_
+## September 2026 _`2609`_
 
 *   Aidbox FHIR server
 
@@ -503,7 +576,7 @@ description: >-
   * Added support for the `$translate` operation on `ConceptMap` resources in the Aidbox Terminology [module](../terminology-module/aidbox-terminology-module/capabilities.md).
   * [Instance name](../reference/all-settings.md#instance-name) and [instance id](../reference/all-settings.md#box-id) are now included in OTEL traces, logs, and metrics.
   * Enhanced validation for [FHIRSchema](../modules/profiling-and-validation/fhir-schema-validator/) resources.
-  * Added the ability to restart Cloud Sandbox directly from the [Aidbox portal](https://aidbox.app/).
+  * Added the ability to restart Cloud Sandbox directly from the [Aidbox portal](https://portal.health-samurai.io/).
   * Improvements in [`_filter`](../api/rest-api/fhir-search/searchparameter.md#filter) parameter processing.
   * Support Azure [user delegation](../file-storage/azure-blob-storage.md#user-delegation-sas-since-2508) for signed URLs.
   * Improved reliability in Aidbox App creation and IG loading via the [init bundle](../configuration/init-bundle.md).
@@ -1172,7 +1245,7 @@ Minor updates:
   * Supported log filtering via different appenders
   * Added [Authentication with AD FS](../tutorials/security-access-control-tutorials/microsoft-ad-fs.md) tutorial
 * Aidbox user portal
-  * Added option to specify [FHIR R5 configuration project](https://aidbox.app/ui/portal#/signin)
+  * Added option to specify [FHIR R5 configuration project](https://portal.health-samurai.io)
 * Ops
   * Added [AidboxDB automation with Crunchy Operator](../deprecated/deprecated/aidboxdb/ha-aidboxdb.md)
 * Aidbox Forms
@@ -1673,7 +1746,7 @@ Starting from January 2022 we're switching to a new release cycle. We added`:lat
 * New [Mapping module](../modules/integration-toolkit/mappings.md)
 * New [Hl7v2 module](../modules/integration-toolkit/hl7-v2-integration/)
 * New engine for AccessPolicy - matcho
-* New [Encryption API](../api/other/encryption-api.md)
+* New [Encryption API](../deprecated/deprecated/other/encryption-api.md)
 * [X-Audit header](../deprecated/deprecated/other/app-development-deprecated-tutorials/receive-logs-from-your-app/x-audit-header.md) to add custom data to Aidbox logs
 * X-Debug: policy header to trace policy evaluation
 * Support for \_elements for (rev)included resources

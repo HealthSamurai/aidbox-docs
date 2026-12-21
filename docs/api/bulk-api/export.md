@@ -8,7 +8,15 @@ The `$export` operation implements the [FHIR Bulk Data Export](https://hl7.org/f
 
 Aidbox supports three export levels: patient-level, group-level, and system-level. When you submit an export request, the server processes it asynchronously and returns a status URL. You can poll this URL to check when the export completes. Once finished, the status endpoint provides signed URLs to download the exported files from your configured cloud storage.
 
-Export operations run one at a time to prevent resource exhaustion. If you attempt to start a new export while another is in progress, the server returns a `429 Too Many Requests` error.
+Aidbox runs each export as background tasks on its task scheduler, one task per resource type. Each Aidbox instance connected to the database runs up to [`BOX_SCHEDULER_EXECUTORS`](../../reference/all-settings.md#scheduler-executors) tasks at once (default: 4). Aidbox schedules all tasks of an export when it accepts the export, so the resource types of an export run in parallel, and a later export waits in a queue until the tasks scheduled before it have started. If an instance stops mid-export, Aidbox exports the resource types it was working on again 30 to 40 minutes later, on any running instance, and the export continues. Aidbox doesn't export the finished types again. If a resource type fails, the export fails, and Aidbox drops the types still waiting in the queue.
+
+{% hint style="info" %}
+Since version 2612. Earlier versions run one export at a time per instance and reject another one with `429 Too Many Requests`.
+{% endhint %}
+
+{% hint style="info" %}
+Exports share the scheduler threads with other async operations such as `$purge`. One export can run a task on every thread, so other exports and async operations wait for a free thread. Raise `BOX_SCHEDULER_EXECUTORS` if you run several exports at once.
+{% endhint %}
 
 ## Cloud storage setup
 
@@ -266,12 +274,12 @@ Aidbox extensions add more parameters where they apply: `consentStrategy` / `con
 | --------------- | ----------- |
 | `_outputFormat` | Specifies the format in which the server generates files. Default: `application/fhir+ndjson`. Canonical values are `application/fhir+ndjson` (generates `.ndjson` files) and `application/fhir+ndjson+gzip` (generates compressed `.ndjson.gz` files). |
 | `_type`         | Comma-separated list of resource types to include in the export. Only the specified types will be exported. |
-| `_since`        | Includes only resources whose **last modification time** is **after** the given instant (`ts > _since`). ISO 8601 format. |
-| `_until`        | Includes only resources whose **last modification time** is **before** the given instant (`ts < _until`). ISO 8601 format. Together with `_since`, this defines an open window on the modification timestamp. |
+| `_since`        | Includes only resources whose **last modification time** is **after** the given instant (`ts > _since`). A FHIR instant (`2024-06-01T00:00:00Z`); a POST body takes it as `valueInstant`. System- and patient-level GET also take a full date (`2024-06-01`). Aidbox answers **422** to a year or a year-month. |
+| `_until`        | Includes only resources whose **last modification time** is **before** the given instant (`ts < _until`). A FHIR instant (`2024-06-01T00:00:00Z`); a POST body takes it as `valueInstant`. System- and patient-level GET also take a full date (`2024-06-01`). Aidbox answers **422** to a year or a year-month. Together with `_since`, this defines an open window on the modification timestamp. |
 | `_typeFilter`   | Restricts exported rows using FHIR search criteria **per resource type**, in the form `ResourceType?searchParams` (same idea as the [FHIR Bulk Data `_typeFilter`](https://hl7.org/fhir/uv/bulkdata/export.html) parameter). You may repeat `_typeFilter` multiple times. Multiple filters for the **same** resource type are combined with **OR**. If `_type` is present, every type used in `_typeFilter` must also appear in `_type`; types listed in `_type` but without a filter are exported in full. Standard FHIR search parameters such as `_id` are allowed. Not allowed inside the search part: `_sort`, `_count`, `_page`, `_total`, `_summary`, `_elements`, `_include`, `_revinclude`, `_has`, `_assoc`, `_with`. |
 | `_elements`     | Restricts each exported resource to the listed elements plus mandatory ones (`resourceType`, `id`, `meta`). Filtered resources are tagged with `SUBSETTED` in `meta.tag`. Elements use the form `ElementName` (applies to all resource types) or `ResourceType.ElementName` (applies only to that type). By default only root-level elements are allowed; nested paths such as `name.given` can be enabled with a setting (see [Nested elements](#nested-elements)). You can combine forms. Repeat the parameter or use comma-separated values. See [Element filtering](#element-filtering). |
 | `patient`       | Restricts the export to specific patients. **GET:** comma-separated patient **ids** (not full references), e.g. `patient=pt-1,pt-2`. Supported only on **patient-level** GET. **POST:** repeat a `parameter` named `patient`, each with `valueReference.reference` set to `Patient/{id}`. Supported on **patient-level** and **group-level** POST; for group export, every listed patient must exist and be a **member** of that group. |
-| `onPatientError` | Controls behavior when a `patient` reference is malformed, points at a non-existent Patient, or names a Patient that is not a member of the requested Group. `fail` (default): abort with **422**. `ignore`: drop the offending refs, proceed with the rest, and record each dropped ref as an inline `OperationOutcome` warning in `BulkExportStatus.params.patient-errors`. See [Lenient patient handling](#lenient-patient-handling). |
+| `onPatientError` | Controls behavior when a `patient` reference is malformed, points at a non-existent Patient, or names a Patient that is not a member of the requested Group. `fail` (default): abort with **422**. `ignore`: drop the offending refs, proceed with the rest, and record each dropped ref as an inline `OperationOutcome` warning in `params.patient-errors` of the export status. See [Lenient patient handling](#lenient-patient-handling). |
 
 ### POST with a Parameters body (patient and group)
 
@@ -361,6 +369,17 @@ GET /fhir/$export-status/<id>
 ```
 {% endtab %}
 
+{% tab title="Response (in progress)" %}
+**Status**
+
+202 Accepted
+
+**Headers**
+
+* `X-Progress`: `queued` until a task of the export starts, then the number of exported resource types, for example `2 of 5 types exported`.
+* `Retry-After`: seconds to wait before polling again (`5`)
+{% endtab %}
+
 {% tab title="Response (completed)" %}
 **Status**
 
@@ -392,7 +411,9 @@ GET /fhir/$export-status/<id>
 {% endtab %}
 {% endtabs %}
 
-To cancel an active export, send a DELETE request to the status endpoint:
+Aidbox builds the status from the export's tasks and signs the output URLs each time you read it. Since version 2612, Aidbox stores no BulkExportStatus resource for an export, so read the status through `$export-status`.
+
+To cancel an export, send a DELETE request to the status endpoint. Aidbox cancels the export at once, so polling it afterwards returns `404`. The resource types Aidbox exports at that moment still finish uploading, files already uploaded stay in your storage, and Aidbox exports no further types. `DELETE /fhir/$async/<id>` and `POST /$async-operations/<id>/$cancel` cancel the export the same way.
 
 {% tabs %}
 {% tab title="Request" %}
@@ -439,6 +460,8 @@ Prefer: respond-async
 {% endtabs %}
 
 The status endpoint works the same way as patient-level export. Poll `/fhir/$export-status/<id>` to check progress, and send a DELETE request to cancel.
+
+Aidbox records the Group's version when it accepts the export, and every resource type reads the members of that version. Members added to or removed from the Group later don't change the export. If the Group changes during the export and its history doesn't keep the recorded version, the export fails.
 
 ## System-level export
 
@@ -489,6 +512,100 @@ Prefer: respond-async
 
 The status endpoint works the same way as other export levels. Poll `/fhir/$export-status/<id>` to check progress, and send a DELETE request to cancel.
 
+## Indexes for patient and group export
+
+Group-level export and patient-level export with the `patient` parameter select the resources that reference the requested patients. Aidbox builds this filter from the paths of the [FHIR Patient Compartment](http://hl7.org/fhir/r4/compartmentdefinition-patient.html), and the generated SQL differs from FHIR search SQL. The search indexes from [Create Indexes Manually](../../deployment-and-maintenance/indexes/create-indexes-manually.md) (a GIN index on `resource`, B-tree indexes on extracted values) don't serve this filter. Without dedicated indexes, PostgreSQL reads every exported table in full, even for a group with one member.
+
+Aidbox selects Patient resources by primary key, so the Patient table needs no extra index. Patient-level export without the `patient` parameter exports the resources of all patients and reads the tables in full; the indexes below don't apply to it.
+
+### Generated SQL
+
+A group-level export of Observations:
+
+```http
+GET /fhir/Group/<group-id>/$export?_type=Observation
+Accept: application/fhir+json
+Prefer: respond-async
+```
+
+For a group with members `pt-1`, `pt-2` and `pt-3`, Aidbox reads the Observation table with this query (the select list is shortened):
+
+```sql
+SELECT ...
+FROM "observation" dump_rt
+WHERE jsonb_path_query_array(dump_rt.resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1","pt-2","pt-3"}'
+   OR jsonb_path_query_array(dump_rt.resource, '$."performer"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1","pt-2","pt-3"}'
+```
+
+Each `OR` branch covers one compartment path of the resource type, here `Observation.subject` and `Observation.performer`. The jsonpath keeps the references to Patient and returns their ids, and the `?|` operator matches them against the requested ids.
+
+A patient-level export with the `patient` parameter produces the same filter:
+
+```http
+GET /fhir/Patient/$export?patient=pt-1&_type=Observation&_since=2026-01-01T00:00:00Z
+Accept: application/fhir+json
+Prefer: respond-async
+```
+
+```sql
+SELECT ...
+FROM "observation" dump_rt
+WHERE dump_rt.ts > '2026-01-01T00:00:00Z'
+  AND (jsonb_path_query_array(dump_rt.resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1"}'
+    OR jsonb_path_query_array(dump_rt.resource, '$."performer"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1"}')
+```
+
+### Recommended indexes
+
+Create a GIN expression index for each compartment path. For Observation:
+
+```sql
+CREATE INDEX CONCURRENTLY
+IF NOT EXISTS observation_export_subject
+ON "observation"
+USING gin (jsonb_path_query_array(resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+
+CREATE INDEX CONCURRENTLY
+IF NOT EXISTS observation_export_performer
+ON "observation"
+USING gin (jsonb_path_query_array(resource, '$."performer"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath));
+```
+
+Follow these rules:
+
+* Index every compartment path of each resource type you export. The filter joins the paths with `OR`, and PostgreSQL falls back to a sequential scan when one branch has no index.
+* Copy the expression character for character. PostgreSQL uses an expression index only when the query contains the same expression. The expressions on this page match Aidbox 2611 and later.
+* Keep the default `jsonb_ops` operator class. The `jsonb_path_ops` class doesn't support the `?|` operator.
+* Use `CREATE INDEX CONCURRENTLY` on a live database, so the index build doesn't block writes.
+
+When a group covers a large share of a table, PostgreSQL can still choose a sequential scan, because reading the whole table costs less than following the index.
+
+### Check the query plan
+
+Run `EXPLAIN` with the filter that Aidbox generates and a real patient id:
+
+```sql
+EXPLAIN
+SELECT id
+FROM "observation" dump_rt
+WHERE jsonb_path_query_array(dump_rt.resource, '$."subject"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1"}'
+   OR jsonb_path_query_array(dump_rt.resource, '$."performer"?(@."resourceType" == "Patient")?(@."resourceType" == "Patient")."id"'::jsonpath) ?| '{"pt-1"}';
+```
+
+With the indexes in place, the plan contains a bitmap index scan for each path:
+
+```text
+Bitmap Heap Scan on observation dump_rt
+  Recheck Cond: (...)
+  ->  BitmapOr
+        ->  Bitmap Index Scan on observation_export_subject
+              Index Cond: (...)
+        ->  Bitmap Index Scan on observation_export_performer
+              Index Cond: (...)
+```
+
+`Seq Scan on observation` in the plan means that a path has no index or that the index expression differs from the generated one. Repeat this check after you upgrade Aidbox.
+
 ## Consent-based patient filtering
 
 {% hint style="info" %}
@@ -520,6 +637,8 @@ Consent resources must have:
 - `provision.type` = `permit` (for opt-in) or `deny` (for opt-out)
 - `provision.period` with `start` and `end` covering the current date
 - `meta.profile` matching `consentProfile` (if specified)
+
+Aidbox checks Consents for each resource type, with the time it accepted the export as the current date. A Consent created or changed during the export applies to the resource types Aidbox exports after the change.
 
 For **opt-in**, the Consent must also have `provision.actor` entries with:
 
@@ -654,7 +773,7 @@ Set `onPatientError=ignore` to switch to lenient behavior. Accepted on **Group**
 | `onPatientError` | Behavior |
 | ---------------- | -------- |
 | `fail` (default) | Abort with **422** if any `patient` reference fails validation. |
-| `ignore`         | Drop the offending references, proceed with the rest, and record each dropped reference as an inline `OperationOutcome` in `BulkExportStatus.params.patient-errors`. |
+| `ignore`         | Drop the offending references, proceed with the rest, and record each dropped reference as an inline `OperationOutcome` in `params.patient-errors` of the export status. |
 
 ### Drop categories
 
@@ -670,7 +789,7 @@ Each dropped reference produces one `OperationOutcome` with a single warning iss
 
 ### Empty result
 
-If every requested `patient` reference is dropped, the server still returns **202** with a `Content-Location` header. The synthesized status is `completed` with an empty `output[]` and the warnings in `params.patient-errors`. No async export job runs.
+If every requested `patient` reference is dropped, the server still returns **202** with a `Content-Location` header. The export has no resource types to export: its status becomes `completed` with no `output` and the warnings in `params.patient-errors`.
 
 ### Example
 
@@ -698,7 +817,7 @@ Prefer: respond-async
 ```
 {% endtab %}
 
-{% tab title="BulkExportStatus on completion" %}
+{% tab title="Status on completion" %}
 ```json
 {
   "resourceType": "BulkExportStatus",
@@ -846,7 +965,7 @@ Aidbox uploads no archive and adds no extension when none of the exported resour
 This works at patient, group, and system level, for both the FHIR (`/fhir/...`) and the Aidbox format.
 
 {% tabs %}
-{% tab title="BulkExportStatus on completion" %}
+{% tab title="Status on completion" %}
 ```json
 {
   "status": "completed",

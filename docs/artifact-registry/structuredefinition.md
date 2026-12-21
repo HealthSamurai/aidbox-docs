@@ -1,4 +1,5 @@
 ---
+title: "StructureDefinition: 3 Ways to Define FHIR"
 description: FHIR StructureDefinition resources for creating profiles, extensions, and custom resources in Aidbox Artifact Registry
 ---
 

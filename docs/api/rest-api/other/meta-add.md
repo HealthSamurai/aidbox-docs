@@ -1,4 +1,5 @@
 ---
+title: "$meta-add: Add Tags and Profiles to FHIR Meta"
 description: Add profile, tag, and security labels to FHIR resource metadata using $meta-add operation.
 ---
 

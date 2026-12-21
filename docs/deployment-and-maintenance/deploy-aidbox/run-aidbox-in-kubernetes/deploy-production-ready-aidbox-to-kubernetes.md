@@ -123,7 +123,7 @@ CloudNativePG supports backups to S3, Azure Blob Storage, and Google Cloud Stora
 
 ## Aidbox
 
-First, you must get an Aidbox license on the [Aidbox user portal](https://aidbox.app).
+First, you must get an Aidbox license on the [Aidbox user portal](https://portal.health-samurai.io).
 
 {% hint style="info" %}
 You might want to use the [Helm charts](https://github.com/HealthSamurai/helm-charts/tree/main/aidbox) prepared by our DevOps engineers to make the deployment experience smoother.

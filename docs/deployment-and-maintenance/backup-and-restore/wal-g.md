@@ -1,4 +1,5 @@
 ---
+title: "WAL-G: Incremental PostgreSQL Backup for Aidbox"
 description: WAL-G PostgreSQL backup tool for continuous archiving and PITR. Supports S3, GCS, Azure cloud storage with incremental backups.
 ---
 

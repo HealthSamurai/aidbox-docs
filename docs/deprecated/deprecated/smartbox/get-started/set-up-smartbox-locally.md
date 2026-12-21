@@ -14,7 +14,7 @@ For new deployments, please migrate to [Aidbox + FHIR App Portal](../../../../so
 
 ## Get licenses
 
-Go to the [Aidbox user portal](https://aidbox.app) and request 2 "self-hosted" Aidbox licenses for Portal and Develop Sandbox. It is a long string like
+Go to the [Aidbox user portal](https://portal.health-samurai.io) and request 2 "self-hosted" Aidbox licenses for Portal and Develop Sandbox. It is a long string like
 
 ```
 eyJhbGciOiJ...

@@ -1,4 +1,5 @@
 ---
+title: "FHIR Validator"
 description: FHIR resource validation and profiling with FHIR Schema Validator in Aidbox.
 ---
 

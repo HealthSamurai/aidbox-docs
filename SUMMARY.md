@@ -139,7 +139,7 @@
 
 * [Licensing and Support](overview/licensing-and-support.md)
 * [Aidbox User Portal](overview/aidbox-user-portal/README.md)
-  * [Projects](overview/aidbox-user-portal/projects.md)
+  * [Organizations](overview/aidbox-user-portal/projects.md)
   * [Licenses](overview/aidbox-user-portal/licenses.md)
   * [Members](overview/aidbox-user-portal/members.md)
 * [Aidbox UI](overview/aidbox-ui/README.md)
@@ -227,7 +227,6 @@
   * [Changes API](api/other/changes-api.md)
   * [RPC API](api/other/rpc-api.md)
   * [Sequence API](api/other/sequence-api.md)
-  * [Encryption API](api/other/encryption-api.md)
   * [Batch Upsert](api/other/batch-upsert.md)
 
 ## Access Control
@@ -342,6 +341,7 @@
   * [Query data from flat views](modules/sql-on-fhir/query-data-from-flat-views.md)
   * [$run operation](modules/sql-on-fhir/operation-run.md)
   * [$sqlquery-run operation](modules/sql-on-fhir/operation-sqlquery-run.md)
+  * [$evaluate-measure operation](modules/sql-on-fhir/operation-evaluate-measure.md)
   * [$materialize operation](modules/sql-on-fhir/operation-materialize.md)
   * [AidboxMaterialization](modules/sql-on-fhir/aidbox-materialization.md)
   * [$viewdefinition-export operation](modules/sql-on-fhir/operation-viewdefinition-export.md)
@@ -450,6 +450,7 @@
       * [Access-Change Requests](modules/eprescription/epcs/access-management/access-change-requests.md)
       * [Location Compliance Status](modules/eprescription/epcs/access-management/location-compliance-status.md)
     * [DEA Schedules](modules/eprescription/epcs/dea-schedules.md)
+    * [EPCS Audit Events](modules/eprescription/epcs/audit-events.md)
     * [Practitioner Log](modules/eprescription/epcs/practitioner-log.md)
   * [Directory](modules/eprescription/directory/README.md)
     * [DirectoryDownload Message](modules/eprescription/directory/directorydownload-message.md)
@@ -664,6 +665,7 @@
     * [AidboxDB Environment Variables](deprecated/deprecated/other/aidboxdb-environment-variables.md)
     * [Custom Search](deprecated/deprecated/other/custom-search.md)
     * [SearchQuery](deprecated/deprecated/other/searchquery.md)
+    * [Encryption API](deprecated/deprecated/other/encryption-api.md)
     * [App Development Deprecated Tutorials](deprecated/deprecated/other/app-development-deprecated-tutorials/README.md)
       * [Receive Logs from Your App](deprecated/deprecated/other/app-development-deprecated-tutorials/receive-logs-from-your-app/README.md)
         * [X-Audit Header](deprecated/deprecated/other/app-development-deprecated-tutorials/receive-logs-from-your-app/x-audit-header.md)

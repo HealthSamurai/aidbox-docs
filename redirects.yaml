@@ -92,7 +92,8 @@ redirects:
   api-1/other/cache: api/other/cache.md
   api-1/other/changes-api: api/other/changes-api.md
   api-1/other/compartments: access-control/authorization/scoped-api/compartments-api.md
-  api-1/other/encryption-api: api/other/encryption-api.md
+  api-1/other/encryption-api: deprecated/deprecated/other/encryption-api.md
+  api/other/encryption-api: deprecated/deprecated/other/encryption-api.md
   api-1/other/etag-support: api/other/etag-support.md
   api-1/other/plan-api-1/plan-api-overview: api/other/plan-api/README.md
   api-1/other/plan-api-1/provider-directory-api/organization: api/other/plan-api/provider-directory-api/organization.md

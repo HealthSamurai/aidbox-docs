@@ -1,4 +1,5 @@
 ---
+title: "FDB: First Databank Drug Data in Aidbox"
 description: Integrate FirstDataBank FDB medication database for drug information and clinical decision support.
 ---
 

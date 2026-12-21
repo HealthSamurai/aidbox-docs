@@ -1,4 +1,5 @@
 ---
+title: Consent-based access control with FHIR Search
 description: Implement consent-based access control allowing practitioners to view patient encounters based on FHIR Consent resources.
 ---
 

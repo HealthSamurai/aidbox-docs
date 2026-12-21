@@ -1,4 +1,5 @@
 ---
+title: "RxChange: 7 NCPDP Change Request Types"
 description: Process pharmacy RxChange requests for prescription modifications and therapeutic substitutions.
 ---
 
@@ -392,35 +393,26 @@ specialty:
 ...
 ```
 
+### Refill Count
+
+Set the refill count in `MedicationRequest.dispenseRequest.numberOfRepeatsAllowed`:
+
+* `approved`: required, the count of the option you select. If that option has no count, use `approved-with-changes`.
+* `approved-with-changes`: optional, a whole number from 0 through 99.
+
+For `approved`, `approved-with-changes` and `validated`, the prescription must comply with [DEA schedule checks](../../epcs/dea-schedules.md#schedule-checks).
+
 ### Controlled Prescriptions
 
-For a [controlled prescription](../../epcs/dea-schedules.md), the prescriber signs the response with EPCS only when it is a **fillable response**, a response that lets the pharmacy dispense.
-
-Fillable responses:
-
-* `approved` or `approved-with-changes`, for a request code the [compatibility table](#setting-a-decision) allows
-* `validated` for **U**
-
-To send a fillable response for a controlled prescription:
+For a [controlled prescription](../../epcs/dea-schedules.md), send an `approved`, `approved-with-changes` or `validated` response in two steps:
 
 1. Send the body of your `respond-to-change` request to `POST /e-prescription/rx/ready-to-sign` to mark the response ready to sign.
 2. Send the same body to `POST /e-prescription/rx/respond-to-change`, with the prescriber's two-factor code in `twoFactorCode`, to sign and send the response.
 
-Both steps run the access checks that [Prescribing Controlled Substances](../../epcs/access-management/README.md#prescribing-controlled-substances) lists.
-They also check the EPCS requirements of a controlled prescription, for example:
+Both steps run the checks in [Prescribing Controlled Substances](../../epcs/access-management/README.md#prescribing-controlled-substances).
 
-* the medication has a valid DEA schedule and an NDC
-* the prescriber's `PractitionerRole` has a valid DEA number
-* the prescriber and the pharmacy have the `ControlledSubstance` service level
-* the patient's and the prescriber's addresses are complete
-
-The module sends a `denied` or `pending` response unsigned and skips the access checks.
-Of the EPCS requirements, it checks only:
-
-* the medication code has one DEA schedule with a supported coding system and a code, unless the medication is a [compound](../compound-medications.md)
-* for `pending`, the prescriber and the pharmacy have the `ControlledSubstance` service level
-
-For a response that is not fillable, `POST /e-prescription/rx/ready-to-sign` runs the access checks and then returns `422` with `epcs-ready-to-sign-not-applicable`.
+The module sends a `denied` or `pending` response unsigned, so skip step 1 and leave out `twoFactorCode`.
+`POST /e-prescription/rx/ready-to-sign` rejects such a response with `422`.
 
 <details>
 
