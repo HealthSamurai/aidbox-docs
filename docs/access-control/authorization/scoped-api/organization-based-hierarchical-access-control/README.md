@@ -494,13 +494,13 @@ query: |
   SELECT pt.id, pt.resource_type, pt.resource
   FROM patient pt
   WHERE jsonb_path_query_array(pt.resource,
-          '$.meta.extension[*] ? (@.url == "https://aidbox.app/tenant-organization-id").value.Reference.id')
+          '$.meta.extension[*]?(@.url=="https://aidbox.app/tenant-organization-id").value.Reference?(@.resourceType=="Organization").id')
         @> jsonb_build_array({{params.organization}}::text)
 count-query: |
   SELECT count(*)
   FROM patient pt
   WHERE jsonb_path_query_array(pt.resource,
-          '$.meta.extension[*] ? (@.url == "https://aidbox.app/tenant-organization-id").value.Reference.id')
+          '$.meta.extension[*]?(@.url=="https://aidbox.app/tenant-organization-id").value.Reference?(@.resourceType=="Organization").id')
         @> jsonb_build_array({{params.organization}}::text)
 type: query
 ```
@@ -519,13 +519,13 @@ query: |
   SELECT pt.id, pt.resource_type, pt.resource
   FROM patient pt
   WHERE jsonb_path_query_array(pt.resource,
-          '$.meta.extension[*] ? (@.url == "https://aidbox.app/tenant-organization-id").valueReference.reference')
+          '$.meta.extension[*]?(@.url=="https://aidbox.app/tenant-organization-id").valueReference.reference')
         @> jsonb_build_array('Organization/' || {{params.organization}}::text)
 count-query: |
   SELECT count(*)
   FROM patient pt
   WHERE jsonb_path_query_array(pt.resource,
-          '$.meta.extension[*] ? (@.url == "https://aidbox.app/tenant-organization-id").valueReference.reference')
+          '$.meta.extension[*]?(@.url=="https://aidbox.app/tenant-organization-id").valueReference.reference')
         @> jsonb_build_array('Organization/' || {{params.organization}}::text)
 type: query
 ```
@@ -561,7 +561,7 @@ query: |
   WHERE EXISTS (
     SELECT 1 FROM orgs
     WHERE jsonb_path_query_array(pt.resource,
-            '$.meta.extension[*] ? (@.url == "https://aidbox.app/tenant-organization-id").value.Reference.id')
+            '$.meta.extension[*]?(@.url=="https://aidbox.app/tenant-organization-id").value.Reference?(@.resourceType=="Organization").id')
           @> jsonb_build_array(orgs.id))
 type: query
 ```
@@ -585,7 +585,7 @@ query: |
   WHERE EXISTS (
     SELECT 1 FROM orgs
     WHERE jsonb_path_query_array(pt.resource,
-            '$.meta.extension[*] ? (@.url == "https://aidbox.app/tenant-organization-id").valueReference.reference')
+            '$.meta.extension[*]?(@.url=="https://aidbox.app/tenant-organization-id").valueReference.reference')
           @> jsonb_build_array('Organization/' || orgs.id))
 type: query
 ```
@@ -593,6 +593,36 @@ type: query
 {% endtabs %}
 
 These queries do not return [shared](#shared-resource-mode) or [system-shared](#system-shared-resource-mode) resources. Add conditions on the `https://aidbox.app/tenant-resource-mode` extension if the query needs them.
+
+#### Index the organization filter
+
+The queries above use the same `jsonb_path_query_array` expression that Aidbox uses to filter every search at an organization's address. A GIN index on this expression serves both your AidboxQuery and the searches. PostgreSQL uses an expression index only when the expression in the query matches the index, so copy it character for character.
+
+Aidbox's search filter also matches system-shared resources with `resource @> ...`. Searches use the organization index only when `resource` has a GIN index too.
+
+{% tabs %}
+{% tab title="Recommended way" %}
+```sql
+CREATE INDEX CONCURRENTLY IF NOT EXISTS patient_tenant_org_gin ON patient
+  USING gin (jsonb_path_query_array(resource,
+    '$.meta.extension[*]?(@.url=="https://aidbox.app/tenant-organization-id").value.Reference?(@.resourceType=="Organization").id'::jsonpath));
+
+CREATE INDEX CONCURRENTLY IF NOT EXISTS patient_resource_gin ON patient USING gin (resource);
+```
+{% endtab %}
+
+{% tab title="Correct Aidbox format is false" %}
+```sql
+CREATE INDEX CONCURRENTLY IF NOT EXISTS patient_tenant_org_gin ON patient
+  USING gin (jsonb_path_query_array(resource,
+    '$.meta.extension[*]?(@.url=="https://aidbox.app/tenant-organization-id").valueReference.reference'::jsonpath));
+
+CREATE INDEX CONCURRENTLY IF NOT EXISTS patient_resource_gin ON patient USING gin (resource);
+```
+{% endtab %}
+{% endtabs %}
+
+Keep the default `jsonb_ops` operator class: Aidbox's search filter uses `?|`, which `jsonb_path_ops` does not support. To create the indexes from an Init Bundle or through the API, use an [AidboxMigration that runs SQL outside a transaction](../../../../configuration/migrations.md#run-sql-outside-a-transaction). Check that a search uses the index with [`_explain=analyze`](../../../../api/rest-api/aidbox-search.md#_explain).
 
 ### GraphQL
 
