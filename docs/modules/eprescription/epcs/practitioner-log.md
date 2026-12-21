@@ -21,24 +21,22 @@ The module places a prescription in the period by its signing time, so a prescri
 
 ## Reports Timezone
 
-The **reports timezone** is the timezone whose calendar days define the period of a log and the `issueDate` of its entries.
-`REPORTS_TIMEZONE` sets it as a time zone id, such as `America/New_York`. The default is `UTC`.
-The module does not start when a nonblank value is not a valid time zone id.
+The **reports timezone** is the time zone whose calendar days define the period of a log and the `issueDate` of its entries.
+`REPORTS_TIMEZONE` sets it as a time zone id, such as `America/New_York`, and the default is `UTC`.
+The module does not start when the value is not a valid time zone id.
 
 Set `REPORTS_TIMEZONE` to the time zone of your clinics before the module builds its first [monthly log](#monthly-logs).
 
-A period starts at the start of `from` and ends at the end of `to` in the reports timezone, with its daylight saving changes applied.
-The `issueDate` of an entry is its signing date in the reports timezone, and `signedAt` stays a UTC instant.
-`metadata.timeZone` names the timezone the module built the log with.
+The `issueDate` of an entry is its signing date in the reports timezone, and `signedAt` is a UTC instant.
 
 ### Change the Reports Timezone
 
 A change of `REPORTS_TIMEZONE` changes no [archive](#archives):
 
-* A request without `refresh` can return a log that the module built with the earlier timezone. `metadata.timeZone` names that timezone.
+* A request without `refresh` can return a log that the module built with the earlier time zone, which `metadata.timeZone` names.
 * The last month whose monthly logs the module archived before the change and the month after it share a boundary.
   Prescriptions signed near that boundary can be missing from the logs of both months, or be in both.
-  Request the earlier of the two months with `refresh=true` to get a log under the new timezone.
+  Request the earlier of the two months with `refresh=true` to get a log under the new time zone.
 
 ## Access Policy
 
@@ -153,17 +151,9 @@ The response headers carry the `metadata` fields:
 
 ## Monthly Logs
 
-Once 30 hours have passed since a calendar month ended in the [reports timezone](#reports-timezone), the module builds the **monthly log** of each practitioner who signed a controlled prescription in that month, and [archives](#archives) it.
-The 30 hours let pharmacies send their final answers to the month's last prescriptions, or let the module record that a final answer never came, so the log shows settled delivery statuses.
-
-A monthly log:
-
-* covers the first to the last day of the month
-* has `generationMode` `monthly`
-* exists once for each practitioner and month, even when several instances of the module run or `REPORTS_TIMEZONE` changes
-
-When an on-demand log of the month is already archived, the module still builds and archives the monthly log, so the month has both.
-Each run builds only the logs of the latest month that ended at least 30 hours ago, so a month that the runs miss gets no monthly logs.
+Once 30 hours have passed since a calendar month ended in the [reports timezone](#reports-timezone), the module builds the **monthly log** of each practitioner who signed in that month.
+The module [archives](#archives) each monthly log.
+A monthly log covers the first to the last day of the month and has `generationMode` `monthly`.
 
 The module's scheduler starts a run every day at 02:00 (UTC in the module's Docker image).
 Keep `DISABLE_SCHEDULER` at `false`, or the module builds no monthly logs.
@@ -172,44 +162,37 @@ Keep `DISABLE_SCHEDULER` at `false`, or the module builds no monthly logs.
 
 To deliver each practitioner's log of the previous month:
 
-1. Wait at least 30 hours after the month ended in the reports timezone.
+1. Wait at least 30 hours after the month ended in the reports timezone, so the log shows the final delivery statuses of the month's last prescriptions.
 2. Request the month's first and last day with `refresh=true`.
-3. Deliver the returned log to the practitioner no later than seven calendar days after the month ended, whatever its `generationMode`.
+   Without `refresh`, the request can return a log that the module archived before the month ended, which can miss the month's last signings.
+3. Deliver the returned log to the practitioner, whatever its `generationMode`, no later than seven calendar days after the month ended.
    Do not wait for the practitioner to ask for it.
-
-A request without `refresh` can return a log that the module archived before the month ended. Such a log can miss the month's last signings.
 
 ### Monitor the Monthly Logs
 
-The module records each run as an `EPrescriptionSchedulerJob` resource with `taskName` `generate-monthly-practitioner-logs`.
-
-A failure for one practitioner does not stop the run for the others.
-For each failure, the module writes an error log line with the practitioner id, the month, and the reason.
-The module retries a failed run up to four times, one hour apart, and each attempt builds only the logs that are still missing.
-
-After the last attempt, the `EPrescriptionSchedulerJob` has `status` `failed` when either is true:
-
-* a practitioner still has no monthly log of the month: `statusReason` names the month and each such practitioner
-* the module could not find the practitioners who signed in the month: `statusReason` names the month and the reason
-
-Each later run builds the logs that are still missing, until 30 hours after the next month ends, when the runs move on to that month.
-
 The module sends no alert.
 Set up an alert for a failed run and for a day without a run.
-The DEA requires that each practitioner receives their log of a month no later than seven days after the month ends.
 
+The module records each run as an `EPrescriptionSchedulerJob` resource with `taskName` `generate-monthly-practitioner-logs`.
 To find the failed runs, search the jobs by `taskName` and `status`:
 
 ```http
 GET /fhir/EPrescriptionSchedulerJob?taskName=generate-monthly-practitioner-logs&status=failed
 ```
 
+The `statusReason` of a failed run names the month and either of:
+
+* the practitioners still without a monthly log of the month; the module's error log has a line with the reason for each of them
+* the reason the module could not find the practitioners who signed in the month
+
+After you fix the cause, the next daily run builds the missing logs.
+The runs stop building a month's logs 30 hours after the next month ends.
+
 The [`services_scheduler_tasks_total`](../reference/list-of-metrics.md) metric counts the runs by `taskName` and `status`.
 
 ## Archives
 
 A request without `refresh` returns the log from the newest archive of the practitioner and period, monthly or on-demand, in JSON or CSV.
-`generationMode` in JSON and the `X-Practitioner-Log-Generation-Mode` header in CSV say which kind it is.
 A request for the first and the last day of a month returns the [monthly log](#monthly-logs), unless a newer on-demand log of that month is archived.
 
 When no log of the practitioner and period is archived, the request builds the log and archives it as an on-demand log.
@@ -219,10 +202,6 @@ The module keeps every archive and never changes one.
 <details>
 
 <summary>Archive DocumentReference</summary>
-
-The attachment points to the `Binary` that holds the log JSON.
-The `archive-key` identifier of a monthly log has `monthly` in place of `on-demand`.
-When the practitioner was deleted after signing, `subject` names them by an identifier-only reference: `{"type": "Practitioner", "identifier": {"system": "urn:app:aidbox:e-prescriptions:aidbox-resource-id", "value": "pr-12345"}}`.
 
 ```json
 {
@@ -262,6 +241,22 @@ When the practitioner was deleted after signing, `subject` names them by an iden
       }
     }
   ]
+}
+```
+
+The attachment points to the `Binary` that holds the log JSON.
+The `archive-key` identifier of a monthly log has `monthly` in place of `on-demand`.
+When the practitioner was deleted after signing, `subject` names them by an identifier-only reference:
+
+```json
+{
+  "subject": {
+    "type": "Practitioner",
+    "identifier": {
+      "system": "urn:app:aidbox:e-prescriptions:aidbox-resource-id",
+      "value": "pr-12345"
+    }
+  }
 }
 ```
 
