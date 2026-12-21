@@ -72,20 +72,10 @@ The module can function without volume mounts, but we recommend mounting a volum
 Surescripts posts its callbacks to the module's `POST /api/rx` endpoint.
 Make that endpoint reachable from Surescripts and from no one else.
 
-<details>
-
-<summary>Error Responses</summary>
-
-* `503` with an empty body: the module failed to process one of these callbacks:
-  * a `Verify` or `Error` (reports the result of an earlier message)
-  * a `CancelRxResponse` (reports the pharmacy's decision on a cancellation), because of an Aidbox error or an internal failure of the module
-* `500`: an unexpected error stopped the processing of a callback of any type.
-* `200` with an NCPDP `Error` in the body: any other failure, such as a `CancelRxResponse` that the module rejects for its content.
-
-</details>
-
-After an HTTP `503` or `500`, Surescripts is expected to deliver the callback again up to 3 times.
-If the module fails to save the callback's result on every delivery, the callback is lost and the prescription does not get that result.
+When the module fails to save a callback that reports whether a message it sent was delivered, or the pharmacy's decision on a cancellation, it answers with an HTTP error.
+Surescripts is then expected to deliver the callback again up to 3 times.
+It waits at least 1 minute before the first redelivery, 5 minutes before the second, and 10 minutes before the third.
+If the module fails on every delivery, the callback is lost and the prescription does not get that result.
 
 ## Create an Application
 

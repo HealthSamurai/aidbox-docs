@@ -7,12 +7,8 @@ description: Test ePrescription callback webhooks for asynchronous message proce
 Visit the Message Tester section within Surescripts workbench. From there, you can manage templates and compose messages.&#x20;
 
 {% hint style="warning" %}
-If the module answers a callback with an HTTP error or the connection times out, Surescripts is expected to deliver the callback again up to 3 times.
-It waits at least 1 minute before the first redelivery, 5 minutes before the second, and 10 minutes before the third.
-See [which failures the module answers with an HTTP error](../getting-started.md#surescripts-callbacks).
+Surescripts can deliver a callback more than once (see [Surescripts Callbacks](../getting-started.md#surescripts-callbacks)).
 {% endhint %}
-
-Right now callback is supposed to be used for `NewRx` and `CancelRx` only.
 
 Endpoint expects a `xml` body with message. In a Header element there is `RelatesToMessageID` tag which have to contain a message id that was generated on transmit. You can find it in a relevant `MedicationRequest` identifiers, eg `MedicationRequest.identifier.where(system = "urn:app:aidbox:e-prescriptions:surescripts:message-id").value`.
 
