@@ -478,7 +478,36 @@ GET <AIDBOX_BASE_URL>/Organization/<org-id>/fhir/metadata
 [Learn more about AidboxQuery](../../../../api/rest-api/aidbox-search.md#aidboxquery).
 {% endhint %}
 
-To use `$query` endpoint under organization-based hierarchical access control, it is necessary to create explicitly `organization` param in `AidboxQuery`.
+At `/Organization/<org-id>/$query/<query-name>`, Aidbox passes the organization id from the address to the query as `{{params.organization}}` and ignores an `organization` value sent in the request. Aidbox does not filter the rows the query returns, so the SQL has to filter by organization.
+
+Aidbox marks every resource created under an organization with the `https://aidbox.app/tenant-organization-id` extension in `meta.extension`. Filter on this extension. Its stored shape depends on the [Correct Aidbox format](../../../../reference/all-settings.md#fhir.validation.correct-aidbox-format) setting. Declare the `organization` parameter in the AidboxQuery:
+
+{% tabs %}
+{% tab title="Recommended way" %}
+```yaml
+PUT /fhir/AidboxQuery/<query-name>
+
+params:
+  organization:
+    type: string
+query: |
+  SELECT pt.id, pt.resource_type, pt.resource
+  FROM patient pt
+  WHERE jsonb_path_query_array(pt.resource,
+          '$.meta.extension[*] ? (@.url == "https://aidbox.app/tenant-organization-id").value.Reference.id')
+        @> jsonb_build_array({{params.organization}}::text)
+count-query: |
+  SELECT count(*)
+  FROM patient pt
+  WHERE jsonb_path_query_array(pt.resource,
+          '$.meta.extension[*] ? (@.url == "https://aidbox.app/tenant-organization-id").value.Reference.id')
+        @> jsonb_build_array({{params.organization}}::text)
+type: query
+```
+{% endtab %}
+
+{% tab title="Correct Aidbox format is false" %}
+The extension stores the organization as `valueReference.reference`, for example `Organization/org-a`.
 
 ```yaml
 PUT /fhir/AidboxQuery/<query-name>
@@ -486,16 +515,84 @@ PUT /fhir/AidboxQuery/<query-name>
 params:
   organization:
     type: string
-query: "SELECT * from patient pt WHERE pt.resource#>>'{meta,organization,id}' = {{params.organization}}"
-count-query: "SELECT count(*) from patient pt WHERE pt.resource#>>'{meta,organization,id}' = {{params.organization}}"
+query: |
+  SELECT pt.id, pt.resource_type, pt.resource
+  FROM patient pt
+  WHERE jsonb_path_query_array(pt.resource,
+          '$.meta.extension[*] ? (@.url == "https://aidbox.app/tenant-organization-id").valueReference.reference')
+        @> jsonb_build_array('Organization/' || {{params.organization}}::text)
+count-query: |
+  SELECT count(*)
+  FROM patient pt
+  WHERE jsonb_path_query_array(pt.resource,
+          '$.meta.extension[*] ? (@.url == "https://aidbox.app/tenant-organization-id").valueReference.reference')
+        @> jsonb_build_array('Organization/' || {{params.organization}}::text)
 type: query
 ```
+{% endtab %}
+{% endtabs %}
 
-Now `org-id` is automatically available in the query in `{{params.organization}}`.
+Call the query at the organization's address:
 
-```yaml
+```http
 GET /Organization/<org-id>/$query/<query-name>
 ```
+
+#### Include nested organizations
+
+`{{params.organization}}` holds only the organization from the address. To return the resources of its nested organizations too, collect their ids along `partOf` with a recursive query:
+
+{% tabs %}
+{% tab title="Recommended way" %}
+```yaml
+PUT /fhir/AidboxQuery/<query-name>
+
+params:
+  organization:
+    type: string
+query: |
+  WITH RECURSIVE orgs AS (
+    SELECT {{params.organization}}::text AS id
+    UNION
+    SELECT o.id FROM organization o JOIN orgs ON o.resource #>> '{partOf,id}' = orgs.id
+  )
+  SELECT pt.id, pt.resource_type, pt.resource
+  FROM patient pt
+  WHERE EXISTS (
+    SELECT 1 FROM orgs
+    WHERE jsonb_path_query_array(pt.resource,
+            '$.meta.extension[*] ? (@.url == "https://aidbox.app/tenant-organization-id").value.Reference.id')
+          @> jsonb_build_array(orgs.id))
+type: query
+```
+{% endtab %}
+
+{% tab title="Correct Aidbox format is false" %}
+```yaml
+PUT /fhir/AidboxQuery/<query-name>
+
+params:
+  organization:
+    type: string
+query: |
+  WITH RECURSIVE orgs AS (
+    SELECT {{params.organization}}::text AS id
+    UNION
+    SELECT o.id FROM organization o JOIN orgs ON o.resource #>> '{partOf,id}' = orgs.id
+  )
+  SELECT pt.id, pt.resource_type, pt.resource
+  FROM patient pt
+  WHERE EXISTS (
+    SELECT 1 FROM orgs
+    WHERE jsonb_path_query_array(pt.resource,
+            '$.meta.extension[*] ? (@.url == "https://aidbox.app/tenant-organization-id").valueReference.reference')
+          @> jsonb_build_array('Organization/' || orgs.id))
+type: query
+```
+{% endtab %}
+{% endtabs %}
+
+These queries do not return [shared](#shared-resource-mode) or [system-shared](#system-shared-resource-mode) resources. Add conditions on the `https://aidbox.app/tenant-resource-mode` extension if the query needs them.
 
 ### GraphQL
 
