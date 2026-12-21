@@ -5,7 +5,7 @@ description: Export complete FHIR resources or selected fields to managed Delta 
 # Data Lakehouse AidboxTopicDestination
 
 {% hint style="info" %}
-Aidbox supports Data Lakehouse from version **2605**. For complete FHIR JSON or Azure Zerobus, use Aidbox **AIDBOX_VERSION_TBD** or later with `databricks-module-LAKEHOUSE_VERSION_TBD.jar`.
+Aidbox supports Data Lakehouse from version **2605**. For complete FHIR JSON or Azure Zerobus, use Aidbox **2612** or later with `databricks-module-2612.0.jar`.
 {% endhint %}
 
 This page sets up an `AidboxTopicDestination` that streams FHIR resource changes into a Databricks Unity Catalog managed Delta table. You can store complete FHIR JSON or select columns with a [ViewDefinition](../../modules/sql-on-fhir/defining-flat-views-with-view-definitions.md).
@@ -274,7 +274,7 @@ This example uses AWS with S3 staging. For a live subscription on Azure, see [Se
 
 ### Prerequisites
 
-- Aidbox **AIDBOX_VERSION_TBD** or newer ([install guide](../../getting-started/run-aidbox-locally.md))
+- Aidbox **2612** or newer ([install guide](../../getting-started/run-aidbox-locally.md))
 - A Databricks workspace (Free Edition works for evaluation, paid for production)
 - The [Databricks CLI](https://docs.databricks.com/aws/en/dev-tools/cli/install) installed and authenticated locally. Every Databricks-side operation in the tutorial uses it.
 - An AWS account and **AWS CLI** authenticated locally with permission to create S3 buckets and IAM roles. Initial-export staging lives in an S3 bucket you own, and the IAM trust policy patch needs `iam:UpdateAssumeRolePolicy`.
@@ -329,7 +329,7 @@ export BOX_DATABRICKS_DATA_LAKEHOUSE_CLIENT_SECRET=<sp-client-secret>
 Download the published JAR to your project directory:
 
 ```sh
-curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-deltalake/databricks-module-LAKEHOUSE_VERSION_TBD.jar
+curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-deltalake/databricks-module-2612.0.jar
 ```
 
 {% endstep %}
@@ -343,7 +343,7 @@ Mount the JAR and point Aidbox at it via env vars:
 ```yaml
 aidbox:
   volumes:
-    - ./databricks-module-LAKEHOUSE_VERSION_TBD.jar:/databricks-module.jar
+    - ./databricks-module-2612.0.jar:/databricks-module.jar
     # ... other volumes ...
   environment:
     BOX_MODULE_LOAD: io.healthsamurai.databricks.core
