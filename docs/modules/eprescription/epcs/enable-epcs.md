@@ -86,6 +86,11 @@ or:
 
 </details>
 
+### Retire a Location
+
+To retire a `Location`, set its `status` to `inactive`.
+If you delete it, the [audit events](audit-events.md#deleted-location) that the module records later about messages sent from it name it by identifier only, and a search by `entity=Location/<id>` doesn't find them.
+
 ## Appoint the Access Managers
 
 Each location where practitioners prescribe controlled substances needs an administrator and an approver who are different users:

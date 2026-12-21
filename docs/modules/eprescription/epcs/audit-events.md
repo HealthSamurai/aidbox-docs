@@ -82,7 +82,7 @@ GET /fhir/AuditEvent?type=urn:app:aidbox:e-prescriptions%7Cepcs-sign&date=ge2026
 * `date`: the time the module recorded the event
 * `entity`: `MedicationRequest/<id>`, for the events of one prescription, or `Location/<id>`, for the events at one [location](#event-location).
   A failed [access event](#epcs-access-events) names its `Location` only in `what.display`, so this search doesn't find it.
-  To find failed access events, search by `type` and `date`, and match `entity[].what.display` against `Location/<id>`.
+  To find them, search by `type` and `date`, and match `entity[].what.display` against `Location/<id>`.
 
 ## Event Fields
 
@@ -160,45 +160,26 @@ These details of the `MedicationRequest` entity describe the message:
 
 ## Event Location
 
-The `Location` that a prescription or transmission event references in `entity[]` depends on the event code.
+A prescription or transmission event references a `Location` in `entity[]`.
 
-The `Location` of a `PractitionerRole` is the `Location` that the role references and that has:
-* a tag with the system `urn:app:aidbox:e-prescriptions:surescripts:providerDirectory`
-* `status` set to `active`, or no `status`
+These events reference the `Location` their message was first sent from:
+* `epcs-callback`
+* `epcs-timeout` of a message the module sent
+* `epcs-cancel` that a Surescripts callback reports
+* `epcs-cancel` of a prescription that a controlled replacement replaced (the message is the replacement)
 
-The first `epcs-transmission-attempt` of a message is the one with the lowest `transportCallNumber` among the `epcs-transmission-attempt` events that have:
-* the message's `surescriptsMessageId`
-* a `Location` entity
+They keep that `Location` after its `status` becomes `inactive`.
 
-The `Location` of each event:
-* `epcs-ready-to-sign`, `epcs-sign`, `epcs-create`, `epcs-alter`, `epcs-transmission-attempt`, and `epcs-transmission`: the `Location` of the event's `PractitionerRole`
-* `epcs-callback`: the `Location` of the message's first `epcs-transmission-attempt`
-* `epcs-timeout`:
-  * a message the module sent gets no final answer in time: the `Location` of the message's first `epcs-transmission-attempt`
-  * an incoming renewal or change request expires: the `Location` that the `PractitionerRole` the request is addressed to has at expiry
-* `epcs-cancel`:
-  * Surescripts reports the step in its response to the CancelRx: the `Location` of the event's `PractitionerRole`
-  * a later Surescripts callback reports the step: the `Location` of the CancelRx's first `epcs-transmission-attempt`
-  * a controlled replacement replaced the prescription: the `Location` of the replacement's first `epcs-transmission-attempt`
-  * a replacement that is not controlled replaced the prescription: the `Location` that the replacement's requester `PractitionerRole` has when the module records the event
+Every other event references the `Location` of the prescriber's `PractitionerRole` at the time the module records the event.
+[Prescribing Controlled Substances](access-management/README.md#prescribing-controlled-substances) describes which of the role's `Location`s counts.
 
-The later events of a message keep the `Location` of its first `epcs-transmission-attempt` even when:
-* the message is resent from another `Location`
-* the sending `PractitionerRole` moves to another `Location` or loses it
-* the `Location`'s `status` becomes `inactive`
+When the module finds no `Location` by these rules, the event references none.
 
-An event references no `Location` when its `Location` comes from:
-* a `PractitionerRole` that has no `Location`
-* a message that has no first `epcs-transmission-attempt`, because none of its `epcs-transmission-attempt` events references a `Location`
+### Deleted Location
 
-### Retire a Location
-
-To retire a `Location`, set its `status` to `inactive`.
-Don't delete it, because after a deletion:
-* The events the module records later about messages sent from that `Location` name it with an identifier-only reference.
-  `AuditEvent?entity=Location/<id>` doesn't find them, and `AuditEvent?entity:identifier=urn:app:aidbox:e-prescriptions:aidbox-resource-id|<id>` does.
-* A renewal or change request that has no final answer yet can be addressed to a `PractitionerRole` that references the deleted `Location`.
-  The module can then fail to save the pharmacy answers and timeouts that come later for the request, and those answers are lost.
+When the `Location` a message was first sent from was deleted, the events that reference it name it with an identifier-only reference.
+`AuditEvent?entity=Location/<id>` doesn't find these events, and `AuditEvent?entity:identifier=urn:app:aidbox:e-prescriptions:aidbox-resource-id|<id>` does.
+To keep them searchable by `Location/<id>`, [retire a `Location`](enable-epcs.md#retire-a-location) instead of deleting it.
 
 <details>
 
@@ -235,10 +216,6 @@ The `requestor: false` agents carry their part in `role[].coding[].code`:
 
 On failure, and for a permission the operation deleted, an entity names the resource in `what.display` instead of `what.reference`.
 The last entity's `detail[]` holds `permissionCode` and `action` (`grant` or `revoke`).
-
-The failure event of a call without an [acting user](access-management/configure-access-policies.md#acting-user) names only:
-* for a bootstrap or an access-change request creation: the `Location` that the body's `locationId` names, when it exists
-* for an approval or a cancellation: the access-change request from the path, and the request's `Location` when the request exists
 
 <details>
 
