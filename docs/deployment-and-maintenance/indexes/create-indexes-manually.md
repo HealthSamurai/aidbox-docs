@@ -6,6 +6,8 @@ description: Manual PostgreSQL index creation for FHIR resources in Aidbox. GIN 
 
 {% hint style="info" %}
 The following indexes cover regular searches, e.g. Patient?name=Smith. Please [contact us ](../../overview/contact-us.md)if you need more examples.&#x20;
+
+Patient-level and group-level `$export` use other indexes, see [Indexes for patient and group export](../../api/bulk-api/export.md#indexes-for-patient-and-group-export).
 {% endhint %}
 
 ### Account

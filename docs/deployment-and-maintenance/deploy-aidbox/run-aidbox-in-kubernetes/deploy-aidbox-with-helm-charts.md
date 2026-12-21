@@ -75,7 +75,7 @@ CloudNativePG creates a service `aidbox-db-rw` for connecting to the primary ins
 
 ## Aidbox
 
-First, you must get an Aidbox license on the [Aidbox user portal.](https://aidbox.app/)
+First, you must get an Aidbox license on the [Aidbox user portal.](https://portal.health-samurai.io/)
 
 ### 1. Add helm repo
 

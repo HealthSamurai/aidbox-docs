@@ -212,10 +212,11 @@ accept: application/json
 }
 ```
 
-The audit events topic defines three filter parameters: `type`, `subtype`, and `action`. See [Filter audit events](../../access-control/audit-and-logging.md#filter-audit-events) for their values.
+The audit events topic defines four filter parameters: `type`, `subtype`, `action`, and `agent`. See [Filter audit events](../../access-control/audit-and-logging.md#filter-audit-events) for their values.
 
 * Comma-separated values in one filter match when any of them matches.
 * Several filters match when all of them match. For example, `type` = `rest` and `subtype` = `delete` select REST delete events.
+* `agent` matches the client id or the user identifier of the request. `agent` = `migration` with `"comparator": "ne"` drops the events of the `migration` client. See [Filter by client or user](../../access-control/audit-and-logging.md#filter-by-client-or-user).
 * Aidbox checks the filters before it builds an event and does not build an event that no destination accepts.
 * You cannot change `filterBy` on an existing destination. To change filters, delete the destination and create it again.
 
@@ -369,7 +370,7 @@ Aidbox responds with `200`:
 The webhook from [Create a destination](#create-a-destination) receives the event in the same Bundle shape as the events of Aidbox, with a UUIDv7 in `id` in place of the one you sent. With the recorder from [Create a recorder destination](#create-a-recorder-destination), the event appears in `GET /fhir/AuditEvent`.
 
 * Aidbox replaces the `id` of the event and keeps the rest as you sent it. It does not validate the event against the BALP profiles.
-* The `filterBy` of each destination applies to the `type`, `subtype`, and `action` of the event. The `C,U,D` filter from [Filter audit events](#filter-audit-events) drops the read event above.
+* The `filterBy` of each destination applies to the `type`, `subtype`, `action`, and agent identifiers of the event. The `C,U,D` filter from [Filter audit events](#filter-audit-events) drops the read event above.
 * Aidbox returns `200` even when the topic has no destinations. It returns `422` when the body is not a `Parameters` resource, a parameter is missing, the resource is not an AuditEvent, or the topic is not the audit events topic.
 
 ## Performance considerations

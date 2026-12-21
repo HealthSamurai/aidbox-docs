@@ -7184,7 +7184,7 @@ OAuth 2.0 client registered to authenticate against Aidbox.
   "min" : 0,
   "max" : 1,
   "type" : "string",
-  "desc" : "Key type. \n\n**Allowed values**: `RSA`"
+  "desc" : "Key type. \n\n**Allowed values**: `RSA` | `EC`"
 }, {
   "path" : "jwks.alg",
   "name" : "alg",
@@ -7192,7 +7192,7 @@ OAuth 2.0 client registered to authenticate against Aidbox.
   "min" : 0,
   "max" : 1,
   "type" : "string",
-  "desc" : "Algorithm used with this key. \n\n**Allowed values**: `RS384`"
+  "desc" : "Algorithm used with this key. \n\n**Allowed values**: `RS384` | `ES384`"
 }, {
   "path" : "jwks.e",
   "name" : "e",
@@ -7209,6 +7209,30 @@ OAuth 2.0 client registered to authenticate against Aidbox.
   "max" : 1,
   "type" : "string",
   "desc" : "Modulus value for RSA key."
+}, {
+  "path" : "jwks.crv",
+  "name" : "crv",
+  "lvl" : 1,
+  "min" : 0,
+  "max" : 1,
+  "type" : "string",
+  "desc" : "Curve name for EC key. \n\n**Allowed values**: `P-384`"
+}, {
+  "path" : "jwks.x",
+  "name" : "x",
+  "lvl" : 1,
+  "min" : 0,
+  "max" : 1,
+  "type" : "string",
+  "desc" : "X coordinate for EC key."
+}, {
+  "path" : "jwks.y",
+  "name" : "y",
+  "lvl" : 1,
+  "min" : 0,
+  "max" : 1,
+  "type" : "string",
+  "desc" : "Y coordinate for EC key."
 }, {
   "path" : "jwks.use",
   "name" : "use",
