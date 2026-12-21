@@ -256,9 +256,8 @@ Content-Type: application/json
 Request body fields:
 * `medicationRequestId` (required): the ID of the `MedicationRequest` that the module created for the pharmacy's request.
 * `responseType` (required): one of the decisions in the table above.
-* `prescription`: the [prescription fields](#prescription-fields) that the decision sets.
-* `note`: text for the pharmacy, up to 70 characters.
-  A `denied` note has no length limit.
+* `prescription`: the [prescription fields](#prescription-fields) that an approval sets.
+* `note`: text for the pharmacy, up to 70 characters, or of any length in a `denied` decision.
   To annotate the prescription itself, use `prescription.note`.
 * `reasonCode`: the reason code of a `denied` or `pending` decision, such as `HR` for `pending`.
 * `expectedPendedResponseDate`: the date (`YYYY-MM-DD`) by which the prescriber plans to decide on a `pending` request.
@@ -267,20 +266,25 @@ Request body fields:
   `denied` and `pending` do not accept `performer`.
   In an RxRenewalResponse, `replace` is the one decision that accepts a different prescriber.
 
+Fields that `denied` and `pending` require:
+* `denied`: `reasonCode`, `note`, or both
+* `pending`: `reasonCode`, `note`, and `expectedPendedResponseDate`
+
 The module rejects a field that the `responseType` does not accept.
-The [RxRenewal](rx-renewal.md) and [RxChange](rx-change.md) pages list the fields each decision needs.
-
-<details>
-
-<summary>Response</summary>
+The [RxRenewal](rx-renewal.md) and [RxChange](rx-change.md) pages list the fields that each approval needs.
 
 `202 Accepted` means the module sent the RxRenewalResponse or RxChangeResponse to Surescripts.
-If you repeat the request while the module is sending or has sent the decision, it returns `202 Accepted` again without a second message.
+If you repeat the same request after that, the module returns `202 Accepted` again and sends no second message.
 The module records the reply from Surescripts in the [status and status reason extensions](#statuses).
 
-</details>
-
 ### Prescription fields
+
+```json
+{
+  "dosageInstruction": [{"text": "Take one tablet morning and evening"}],
+  "authoredOn": "<YYYY-MM-DD>"
+}
+```
 
 `MedicationRequest` fields that `prescription` accepts:
 * `medicationCodeableConcept` or `medicationReference`

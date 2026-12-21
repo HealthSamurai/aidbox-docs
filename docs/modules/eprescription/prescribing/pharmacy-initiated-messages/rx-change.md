@@ -72,8 +72,7 @@ Decisions by request code:
 
 <sub>Same as for [RxRenewal](rx-renewal.md#denied).</sub>
 
-A `denied` decision needs a reason in `reasonCode`, `note`, or both.
-The `note` of a `denied` decision has no length limit.
+Send the [fields that `denied` requires](README.md#responding):
 
 ```http
 POST /e-prescription/rx/respond-to-change
@@ -90,7 +89,7 @@ Content-Type: application/json
 
 <sub>Same as for [RxRenewal](rx-renewal.md#pending).</sub>
 
-A `pending` decision requires `reasonCode`, `note` (up to 70 characters), and `expectedPendedResponseDate`:
+Send the [fields that `pending` requires](README.md#responding):
 
 ```http
 POST /e-prescription/rx/respond-to-change
@@ -119,20 +118,13 @@ Content-Type: application/json
 
 Use `approved` when the prescriber accepts one of the pharmacy's suggested options unchanged.
 
-When the module receives an RxChangeRequest, it creates a `MedicationRequest`.
-Its top-level `medicationCodeableConcept` (or `medicationReference`) holds the medication of the original prescription.
-Each option the pharmacy suggests is a separate contained `MedicationRequest`.
-
-Send the option's medication (`medicationCodeableConcept` or `medicationReference`), `dispenseRequest`, and `dosageInstruction` in [`prescription`](README.md#prescription-fields).
-Set `prescription.authoredOn` to the date of the response.
-
 <details>
 
-<summary>Example: approve a suggested option</summary>
-
-For example, the module stores two options:
+<summary>MedicationRequest with suggested options</summary>
 
 ```yaml
+medicationCodeableConcept:
+  text: cefuroxime axetil 250 mg tablet
 ...
 contained:
 - substitution: {allowedBoolean: true}
@@ -164,7 +156,25 @@ contained:
 ...
 ```
 
-To approve the amoxicillin option, send these fields in `prescription`:
+</details>
+
+When the module receives an RxChangeRequest, it creates a `MedicationRequest`:
+* top-level `medicationCodeableConcept` (or `medicationReference`): the medication of the original prescription
+* each contained `MedicationRequest`: an option that the pharmacy suggests
+
+The module accepts `approved` only when the prescription matches the selected option in these fields:
+* `medicationCodeableConcept` or `medicationReference`
+* `dispenseRequest`
+* `dosageInstruction`
+* `substitution`
+* `note`
+* `reasonReference`
+
+Copy these fields of the option into [`prescription`](README.md#prescription-fields).
+To clear a field that the option does not have, send an empty value.
+Set `prescription.authoredOn` to the date of the response.
+
+Request that approves the amoxicillin option:
 
 ```http
 POST /e-prescription/rx/respond-to-change
@@ -184,12 +194,11 @@ Content-Type: application/json
       "numberOfRepeatsAllowed": 2
     },
     "dosageInstruction": [{"text": "Take 5 mL orally twice daily for 10 days"}],
+    "substitution": {"allowedBoolean": false},
     "authoredOn": "<YYYY-MM-DD>"
   }
 }
 ```
-
-</details>
 
 ### ApprovedWithChanges
 
@@ -350,7 +359,7 @@ specialty:
 
 ### Refill Count
 
-Set the refill count in `MedicationRequest.dispenseRequest.numberOfRepeatsAllowed`:
+Set the refill count in `prescription.dispenseRequest.numberOfRepeatsAllowed`:
 
 * `approved`: required, the count of the option you select. If that option has no count, use `approved-with-changes`.
 * `approved-with-changes`: optional, a whole number from 0 through 99.

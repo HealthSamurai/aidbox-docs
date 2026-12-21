@@ -43,8 +43,7 @@ If the prescriber wishes to send a new prescription to a different pharmacy (oth
 
 <sub>Same as for [RxChange](rx-change.md#denied).</sub>
 
-A `denied` decision needs a reason in `reasonCode`, `note`, or both.
-The `note` of a `denied` decision has no length limit.
+Send the [fields that `denied` requires](README.md#responding):
 
 ```http
 POST /e-prescription/rx/respond-to-renewal
@@ -61,7 +60,7 @@ Content-Type: application/json
 
 <sub>Same as for [RxChange](rx-change.md#pending).</sub>
 
-A `pending` decision requires `reasonCode`, `note` (up to 70 characters), and `expectedPendedResponseDate`:
+Send the [fields that `pending` requires](README.md#responding):
 
 ```http
 POST /e-prescription/rx/respond-to-renewal
@@ -90,18 +89,10 @@ Content-Type: application/json
 
 Use `approved` or `approved-with-changes` when the prescriber approves the renewal.
 Both decisions require [`prescription`](README.md#prescription-fields).
-Refill counts to compare:
-* refill count the prescriber approves: `prescription.dispenseRequest.numberOfRepeatsAllowed`
-* **PharmacyRequestedRefills**: the `medication-request-pharmacy-request-refills` extension of the `MedicationRequest`
-
-Decision by refill count:
-* `approved`: the counts are equal, or **PharmacyRequestedRefills** is not sent.
-* `approved-with-changes`: the counts differ.
 
 <details>
 
-<summary>Example: requested number of refills</summary>
-
+<summary>Example: PharmacyRequestedRefills</summary>
 
 ```yaml
 extension:
@@ -111,6 +102,10 @@ extension:
 ```
 
 </details>
+
+Decision by **PharmacyRequestedRefills**, which counts the first fill too:
+* `approved`: the pharmacy did not send it, or it equals `prescription.dispenseRequest.numberOfRepeatsAllowed` plus one
+* `approved-with-changes`: the pharmacy sent it, and it differs from `prescription.dispenseRequest.numberOfRepeatsAllowed` plus one
 
 If the module created a [`DetectedIssue`](../detected-issue.md) (the incoming data did not match existing records), point these references to existing resources before you respond:
 * `Patient`: `MedicationRequest.subject`
@@ -123,7 +118,7 @@ A contained `Medication` can stay.
 To point to an existing `Medication`, send `medicationReference` in `prescription`.
 
 Send `dispenseRequest` and `dosageInstruction` in `prescription`.
-In most renewals, these match the [NewRx](../newrx-message.md) message.
+Set `prescription.authoredOn` to the date of the response.
 
 ```http
 POST /e-prescription/rx/respond-to-renewal
@@ -150,7 +145,8 @@ Content-Type: application/json
     },
     "dosageInstruction": [
       {"text": "TAKE ONE TABLET TWO TIMES A DAY UNTIL GONE"}
-    ]
+    ],
+    "authoredOn": "<YYYY-MM-DD>"
   }
 }
 ```
@@ -160,14 +156,13 @@ Content-Type: application/json
 Use `replace` when the new prescription changes data from the RxRenewalRequest beyond what `approved` and `approved-with-changes` allow.
 
 Rules for a `replace` decision:
-* The patient data can differ from the RxRenewalRequest as long as it identifies the same patient.
-  For example, a corrected birth date, or `Robert` in `name.given` where the request has `Bob`.
-* You cannot change the pharmacy.
-* `prescription.authoredOn` is the date of the replacement prescription.
-* `performer` can name a different prescriber than the one the pharmacy addressed.
+* The patient's birth date must match the RxRenewalRequest.
+* Other patient data can differ from the RxRenewalRequest as long as it identifies the same patient.
+  For example, `name.given` can be `Robert` where the request has `Bob`.
 
 Send the replacement prescription fields in [`prescription`](README.md#prescription-fields).
-Add the request body `note` (optional, up to 70 characters) to tell the pharmacy why the prescriber replaced the prescription.
+Set `prescription.authoredOn` to the date of the response.
+To tell the pharmacy why the prescriber replaced the prescription, add the request body `note`.
 
 ```http
 POST /e-prescription/rx/respond-to-renewal
@@ -188,7 +183,7 @@ Content-Type: application/json
 
 ### Refill Count
 
-For `approved`, `approved-with-changes` and `replace`, set `MedicationRequest.dispenseRequest.numberOfRepeatsAllowed` (required) to a whole number from 0 through 98.
+For `approved`, `approved-with-changes` and `replace`, set `prescription.dispenseRequest.numberOfRepeatsAllowed` (required) to a whole number from 0 through 98.
 The module sends this count plus one as `NumberOfRefills`, because an RxRenewalResponse counts the first fill too.
 
 For a [controlled prescription](../../epcs/dea-schedules.md):
