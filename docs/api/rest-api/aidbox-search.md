@@ -329,6 +329,10 @@ query:
 - '2013-06-08'
 ```
 
+### Audit AidboxQuery
+
+Each `$query` call produces an AuditEvent. Aidbox records the patients the result refers to when the result rows have `resource_type` and `resource` columns. See [AidboxQuery AuditEvent](../../access-control/audit-and-logging.md#aidboxquery-auditevent).
+
 ## Dot expressions
 
 With parameters started with `.`, you can provide the exact path for the element, optionally provide coercing after `::` using PostgreSQL types and the operator after `$`.
