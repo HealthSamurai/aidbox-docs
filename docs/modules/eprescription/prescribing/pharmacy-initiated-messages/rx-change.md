@@ -401,3 +401,42 @@ Set the refill count in `MedicationRequest.dispenseRequest.numberOfRepeatsAllowe
 * `approved-with-changes`: optional, a whole number from 0 through 99.
 
 For `approved`, `approved-with-changes` and `validated`, the prescription must comply with [DEA schedule checks](../../epcs/dea-schedules.md#schedule-checks).
+
+### Controlled Prescriptions
+
+For a [controlled prescription](../../epcs/dea-schedules.md), send an `approved`, `approved-with-changes` or `validated` response in two steps:
+
+1. Send the body of your `respond-to-change` request to `POST /e-prescription/rx/ready-to-sign` to mark the response ready to sign.
+2. Send the same body to `POST /e-prescription/rx/respond-to-change`, with the prescriber's two-factor code in `twoFactorCode`, to sign and send the response.
+
+Both steps run the checks in [Prescribing Controlled Substances](../../epcs/access-management/README.md#prescribing-controlled-substances).
+
+The module sends a `denied` or `pending` response unsigned, so skip step 1 and leave out `twoFactorCode`.
+`POST /e-prescription/rx/ready-to-sign` rejects such a response with `422`.
+
+<details>
+
+<summary>Error Response</summary>
+
+```json
+{
+  "resourceType": "OperationOutcome",
+  "issue": [
+    {
+      "severity": "error",
+      "code": "invalid",
+      "details": {
+        "text": "EPCS ready-to-sign for an RxChange response applies only to a fillable response: `approved` or `approved-with-changes` for a request code other than P and U, or `validated` for request code U",
+        "coding": [
+          {
+            "system": "http://aidbox.app/ePrescription/CodeSystem/error-reason",
+            "code": "epcs-ready-to-sign-not-applicable"
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+</details>
