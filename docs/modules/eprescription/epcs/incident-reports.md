@@ -20,28 +20,24 @@ An event names its location with an entity whose `what.reference` or `what.displ
 
 ## Report Dates
 
-A report covers one calendar day in the time zone of the `REPORTS_TIMEZONE` environment variable.
-Its value is a time zone id, such as `America/New_York`, and `UTC` by default.
+A report covers one calendar day in the **reports timezone**, the time zone of your clinics.
+Set it with the `REPORTS_TIMEZONE` environment variable.
 
 The report of a day lists the events whose `recorded` time is in that day.
 The module generates it within about an hour after the day ends.
-
-Periods other than 24 hours:
-
-* A day with a daylight saving time change: 23 or 25 hours.
-* The first report after you change `REPORTS_TIMEZONE`: from the end of the previous report to the end of its own date in the new time zone.
+After you change `REPORTS_TIMEZONE`, the first report covers the time from the end of the previous report to the end of its own date in the new time zone.
 
 A location's first report is for the later of these days:
 
 * the day of the earliest grant among the location's current EPCS access permissions
-* the day the module first ran the [report task](#watch-the-report-task)
+* the day the module first ran the [report task](#monitor-the-incident-reports)
 
 ## Access Policy
 
 Both routes below need an [acting user](access-management/configure-access-policies.md#acting-user) who is an administrator or an approver at the `Location` in the path.
 Write an [AccessPolicy](access-management/configure-access-policies.md#access-policies) that lets your access managers call them.
 
-The module records a refused call of an acting user as an [`epcs-incident-report-access`](audit-events.md#incident-report-access-events) event, which the location's report of that day lists.
+The module records a refused call of an acting user as an [`epcs-incident-report-access`](audit-events.md#incident-report-access-events) event, and the location's report of that day lists it.
 
 ## List the Reports
 
@@ -86,22 +82,16 @@ Query parameters:
 
 </details>
 
-`rows` has one row per date, newest first, from the location's earliest report to the later of:
-
-* the latest day that has ended
-* the date of the location's latest report
-
-After you change `REPORTS_TIMEZONE` to a zone further west, the latest report's date can be after the latest day that has ended.
+`rows` has one row per date, newest first, from the location's earliest report to the latest day that has ended.
 `from` and `to` narrow these dates.
 `total` counts the rows on all pages.
-A location without a report has no rows.
 
 Row `status`:
 
 * `generated`: the report exists.
-  `entryTotal` is the number of its entries, and `timeZone` is the `REPORTS_TIMEZONE` it was generated with.
+  `entryTotal` is the number of its entries, and `timeZone` is the reports timezone it was generated with.
 * `missing`: the location has no stored report of that date.
-  The module tries again every hour to generate the reports after the location's latest report (see [Watch the Report Task](#watch-the-report-task)).
+  The module tries again every hour to generate the reports after the location's latest report (see [Monitor the Incident Reports](#monitor-the-incident-reports)).
   A missing date before the latest report stays missing.
 
 <details>
@@ -109,12 +99,7 @@ Row `status`:
 <summary>Error Responses</summary>
 
 * `403`: the request has no acting user, or the acting user is not an administrator or an approver at the location.
-  A caller without access gets `403` even for a `Location` that has no reports.
-* `422`, in any of these cases:
-  * `from` or `to` is not a date written as `YYYY-MM-DD`
-  * `from` is after `to`
-  * `page` is not a whole number of `1` or more
-  * `count` is not a whole number from `1` to `366`
+* `422`: a query parameter breaks its rule above, or `from` is after `to`.
 
 </details>
 
@@ -128,11 +113,9 @@ Query parameters:
 
 * `format` (optional): `json`, the default, or `csv`.
 
-The route returns the report as the module stored it and never generates one.
-
 ### JSON Response
 
-Without `format`, or with `format=json`, `200 OK` returns the report JSON for your programs to read.
+Without `format`, or with `format=json`, `200 OK` returns the report JSON.
 
 <details>
 
@@ -249,12 +232,7 @@ Names:
 
 ### CSV Response
 
-With `format=csv`, `200 OK` returns `text/csv` for people who open the report in a spreadsheet:
-
-1. an info block of `label,value` rows: location name, location ID, report date, period start, period end, time zone, generated at, and total entries
-2. an empty row
-3. a row of column headers
-4. one row per entry, in the order of the JSON entries
+With `format=csv`, `200 OK` returns `text/csv`.
 
 <details>
 
@@ -278,6 +256,13 @@ AuditEvent ID,Recorded,Event code,Event system,Event display,Outcome,Outcome des
 
 </details>
 
+The CSV has:
+
+1. an info block of `label,value` rows: location name, location ID, report date, period start, period end, time zone, generated at, and total entries
+2. an empty row
+3. a row of column headers
+4. one row per entry, in the order of the JSON entries
+
 The `Initiator ID` cell of an agent that is neither a `User` nor a `Practitioner` holds its `who.reference`.
 The `Access-change request name` column is always empty.
 
@@ -291,11 +276,8 @@ To keep a spreadsheet from running a cell as a formula, the module adds a leadin
 <summary>Error Responses</summary>
 
 * `403`: the request has no acting user, or the acting user is not an administrator or an approver at the location.
-  A caller without access gets `403` even for a `Location` that has no reports.
 * `404`: the module has no report of the location for that date.
-* `422`, in any of these cases:
-  * the date in the path is not written as `YYYY-MM-DD`
-  * `format` is neither `json` nor `csv`
+* `422`: the date in the path is not written as `YYYY-MM-DD`, or `format` is neither `json` nor `csv`.
 
 </details>
 
@@ -303,29 +285,6 @@ To keep a spreadsheet from running a cell as a formula, the module adds a leadin
 
 The module doesn't see the auditable events that happen in your EHR, such as a refused sign-in.
 Save each of them to Aidbox as an `AuditEvent` with the **incident report marker**, and the report of its location lists it.
-
-Fields:
-
-* `meta.tag`: the incident report marker, a coding with the system `urn:app:aidbox:e-prescriptions` and the code `epcs-incident-report`.
-* `entity[].what.reference`: `Location/<id>` of the location whose report lists the event.
-* `recorded`: the time you save the event.
-  Save the event when the activity happens.
-  If you save it later, put the time of the activity into `period`.
-  The report of the day of `recorded` lists the event, so an activity of Monday that you save on Tuesday is in Tuesday's report, and Monday's report doesn't change.
-* `type`: the kind of event, as a coding of your own or of a standard code system.
-* `outcome`: `0` for a success, or `4`, `8`, or `12` for a minor, a serious, or a major failure.
-* `agent[]` with `requestor: true`: who started the activity, when someone did.
-  * A person: `who.identifier` with the system `urn:app:aidbox:e-prescriptions:aidbox-user` and the `User` id as its value, or `who.reference` with `Practitioner/<id>`.
-    The report shows the person's name.
-  * An automated system: `who.display` with its name, or `who.reference` to its resource, such as `Device/<id>`.
-* `source.observer`: your system.
-
-The date and time, the type, the person who acted, and the outcome are the fields that [21 CFR 1311.120(b)(24)](https://www.ecfr.gov/current/title-21/section-1311.120#p-1311.120(b)(24)) requires in an audit record.
-
-{% hint style="warning" %}
-A marked event puts its text, and the names of the people and patients it references, into a report.
-Let only systems you trust create `AuditEvent` resources.
-{% endhint %}
 
 A refused sign-in:
 
@@ -403,10 +362,32 @@ This one also happened before it was saved, so it carries `period`:
 }
 ```
 
+Fields:
+
+* `meta.tag`: the incident report marker, a coding with the system `urn:app:aidbox:e-prescriptions` and the code `epcs-incident-report`.
+* `entity[].what.reference`: `Location/<id>` of the location whose report lists the event.
+* `recorded`: the time you save the event.
+  Save the event when the activity happens.
+  If you save it later, put the time of the activity into `period`.
+  The report of the day of `recorded` lists the event, so an activity of Monday that you save on Tuesday is in Tuesday's report, and Monday's report doesn't change.
+* `type`: the kind of event, as a coding of your own or of a standard code system.
+* `outcome`: `0` for a success, or `4`, `8`, or `12` for a minor, a serious, or a major failure.
+* `agent[]` with `requestor: true`: who started the activity, when someone did.
+  * A person: `who.identifier` with the system `urn:app:aidbox:e-prescriptions:aidbox-user` and the `User` id as its value, or `who.reference` with `Practitioner/<id>`.
+    The report shows the person's name.
+  * An automated system: `who.display` with its name, or `who.reference` to its resource, such as `Device/<id>`.
+* `source.observer`: your system.
+
+{% hint style="warning" %}
+A marked event puts its text, and the names of the people and patients it references, into a report.
+Let only systems you trust create `AuditEvent` resources.
+{% endhint %}
+
 ## Stored Reports
 
 The module stores each report once, as a `Binary` that holds the report JSON and a `DocumentReference` that points to it.
 It never changes or deletes a stored report.
+[Protect the EPCS Records](enable-epcs.md#protect-the-epcs-records) shows how to keep your users and clients from changing or deleting them.
 
 <details>
 
@@ -446,7 +427,7 @@ It never changes or deletes a stored report.
 
 </details>
 
-A report generated after its `Location` was deleted names the location in `context.related` by an identifier-only reference, because Aidbox refuses a reference to a deleted resource:
+A report generated after its `Location` was deleted names the location in `context.related` by an identifier-only reference:
 
 <details>
 
@@ -466,35 +447,28 @@ A report generated after its `Location` was deleted names the location in `conte
 The reports hold patient names and security events, so let only your back-office systems read these resources directly in Aidbox, under their own AccessPolicy.
 Your users read the reports through the routes above.
 
-Find a location's reports by the `location-id` identifier, which stays the same after the `Location` is deleted:
+Find a location's reports, including those generated after the `Location` was deleted, by the `location-id` identifier:
 
 ```http
 GET /fhir/DocumentReference?type=urn:app:aidbox:e-prescriptions%7Cincident-report&identifier=urn:app:aidbox:e-prescriptions:incident-report:location-id%7C<Location id>
 ```
 
-Put a `\` before each `,`, `$`, `|`, and `\` in the `Location` id, so that the search matches only that id.
+## Monitor the Incident Reports
 
-The search also returns any other `DocumentReference` stored with this type and identifier.
-The module's reports are the ones whose id starts with `incident-report-`.
-[Protect the EPCS Records](enable-epcs.md#protect-the-epcs-records) shows how to keep your clients from writing such ids.
+The module's scheduler generates the reports with the hourly task `generate-incident-reports`, and records each run as an `EPrescriptionSchedulerJob` resource.
+For each location whose report failed, the module writes an error log line with the reason.
+The module retries a failed run up to four times, five minutes apart.
 
-Keep the stored reports readily retrievable for at least two years from their creation ([21 CFR 1311.305](https://www.ecfr.gov/current/title-21/section-1311.305)), and longer where other rules require it.
-[Protect the EPCS Records](enable-epcs.md#protect-the-epcs-records) shows how to keep your users and clients from changing or deleting them.
+After the last attempt, the `EPrescriptionSchedulerJob` has `status` `failed`, and its `statusReason` summarizes the locations whose reports failed, or says why the run generated no report.
+The next hourly run generates the reports that are still missing.
 
-## Watch the Report Task
+The module sends no alert.
+Set up an alert for a failed run and for an hour without a run.
 
-The module's scheduler generates the reports with the hourly task `generate-incident-reports`.
-A run that could not generate a report fails, and the next run tries again.
-
-Have the operator of your deployment watch the failed runs:
+To find the failed runs, search the jobs by `taskName` and `status`:
 
 ```http
 GET /fhir/EPrescriptionSchedulerJob?taskName=generate-incident-reports&status=failed
 ```
 
-`statusReason` of a failed run summarizes the failure:
-
-* when reports failed: the number of locations whose reports failed, and up to five of their ids, each with the first date that failed when it is known
-* otherwise: why the run generated no report, such as a failed Aidbox search
-
-The module logs an error for each location whose report failed, with the reason.
+The [`services_scheduler_tasks_total`](../reference/list-of-metrics.md) metric counts the runs by `taskName` and `status`.
