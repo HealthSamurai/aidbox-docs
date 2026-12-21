@@ -1,4 +1,5 @@
 ---
+title: '(g)(10) Standardized API for Patient Services'
 description: >-
   ONC (g)(10) certification implementation with SMART App Launch, US Core, Bulk
   FHIR APIs, and Inferno test suite compliance.

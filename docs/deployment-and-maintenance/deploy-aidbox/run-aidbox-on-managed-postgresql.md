@@ -96,7 +96,7 @@ To connect with a managed identity and Microsoft Entra ID tokens instead of a pa
 #### Prerequisites
 
 * A Databricks workspace with [Lakebase Postgres](https://docs.databricks.com/aws/en/oltp/) enabled
-* A [service principal](https://docs.databricks.com/aws/en/admin/users-groups/service-principals) with a generated OAuth secret, [added to the workspace](https://docs.databricks.com/aws/en/admin/users-groups/service-principals#add-a-service-principal-to-a-workspace)
+* A [service principal](https://docs.databricks.com/aws/en/admin/users-groups/service-principals) with a generated OAuth secret, [added to the workspace](https://docs.databricks.com/aws/en/admin/users-groups/service-principals#add-a-service-principal-to-a-workspace). On Azure Databricks, you can use an Azure managed identity instead, with no secret to store: see [Use an Azure managed identity](#use-an-azure-managed-identity).
 * Follow [Databricks documentation](https://docs.databricks.com/aws/en/oltp/instances/pg-roles?language=PostgreSQL) to create a PostgreSQL role for the service principal
 * The database must already exist before starting Aidbox — Aidbox will not create it automatically when using Databricks authentication
 
@@ -149,5 +149,65 @@ BOX_DB_DATABRICKS_SCOPE=all-apis
 [`BOX_DB_DATABRICKS_SCOPE`](../../reference/all-settings.md#db.databricks-scope) defaults to `all-apis`. Do not change unless you know your workspace requires a different scope.
 The same auth settings are available for the read-only replica with the `BOX_DB_RO_REPLICA_*` prefix (e.g. `BOX_DB_RO_REPLICA_AUTH_METHOD`, `BOX_DB_RO_REPLICA_DATABRICKS_HOST`, etc.).
 {% endhint %}
+
+#### Use an Azure managed identity
+
+On Azure Databricks, Aidbox can call the Databricks API as an Azure managed identity instead of a service principal with an OAuth secret. This works with [AKS workload identity](https://learn.microsoft.com/en-us/azure/aks/workload-identity-overview) and with managed identities on Azure compute such as virtual machines. Requires Aidbox 2611 or later.
+
+Set `BOX_DB_DATABRICKS_IDENTITY=azure-managed-identity`. Aidbox gets a Microsoft Entra ID access token for Azure Databricks through the [`DefaultAzureCredential`](https://learn.microsoft.com/en-us/java/api/overview/azure/identity-readme) chain and exchanges it for the Lakebase database credential. Token caching and rotation work the same way as with a client secret. Aidbox ignores `BOX_DB_DATABRICKS_CLIENT_ID`, `BOX_DB_DATABRICKS_CLIENT_SECRET` and `BOX_DB_DATABRICKS_SCOPE` in this mode.
+
+{% stepper %}
+{% step %}
+**Create a user-assigned managed identity** and give it to Aidbox. On AKS, federate it with the Kubernetes service account of the Aidbox pod. On a virtual machine, assign the identity to the VM. Note the identity's client ID.
+{% endstep %}
+{% step %}
+**Add the identity to the Databricks workspace** as a [Microsoft Entra ID managed service principal](https://learn.microsoft.com/en-us/azure/databricks/admin/users-groups/service-principals), with the identity's client ID as the application ID. See [Authenticate with Azure managed identities](https://learn.microsoft.com/en-us/azure/databricks/dev-tools/auth/azure-mi).
+{% endstep %}
+{% step %}
+**Create a PostgreSQL role** for this service principal in [Lakebase](https://learn.microsoft.com/en-us/azure/databricks/oltp/) and grant it access to the database, the same way as for a service principal with a secret. The role name is the identity's client ID.
+{% endstep %}
+{% step %}
+**Configure Aidbox.**
+
+```shell
+# Endpoint host: databricks postgres get-endpoint <endpoint> -o json | jq -r .status.hosts.host
+BOX_DB_HOST=<endpoint-host>
+BOX_DB_PORT=5432
+BOX_DB_DATABASE=databricks_postgres
+BOX_DB_USER=<managed-identity-client-id>
+BOX_DB_PASSWORD=placeholder
+
+BOX_DB_AUTH_METHOD=databricks-autoscale
+BOX_DB_DATABRICKS_HOST=https://adb-<workspace-id>.<n>.azuredatabricks.net
+BOX_DB_DATABRICKS_AUTOSCALE_ENDPOINT=projects/<project-id>/branches/<branch-id>/endpoints/<endpoint-id>
+BOX_DB_DATABRICKS_IDENTITY=azure-managed-identity
+
+# Selects the user-assigned identity. On AKS, the workload identity webhook sets it.
+AZURE_CLIENT_ID=<managed-identity-client-id>
+```
+
+For a Provisioned instance, use `BOX_DB_AUTH_METHOD=databricks-provisioned` and `BOX_DB_DATABRICKS_PROVISIONED_INSTANCE_NAME` as in the tabs above.
+{% endstep %}
+{% endstepper %}
+
+On AKS, the pod needs the workload identity label, and its service account names the identity:
+
+```yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: aidbox
+  annotations:
+    azure.workload.identity/client-id: <managed-identity-client-id>
+---
+# In the Aidbox pod template
+metadata:
+  labels:
+    azure.workload.identity/use: "true"
+spec:
+  serviceAccountName: aidbox
+```
+
+For the read-only replica, set `BOX_DB_RO_REPLICA_DATABRICKS_IDENTITY=azure-managed-identity` together with the other `BOX_DB_RO_REPLICA_*` settings.
 
 To move an existing Aidbox database to Lakebase, see [Migrate from PostgreSQL to Databricks Lakebase](../../tutorials/other-tutorials/migrate-from-postgresql-to-databricks-lakebase.md).

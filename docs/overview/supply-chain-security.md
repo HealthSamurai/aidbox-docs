@@ -29,9 +29,10 @@ Download the SBOM for the `:edge` build: [edge-sbom.json](https://storage.google
 SBOMs for recent supported releases:
 
 <!-- sbom-links:start -->
-- [2605.18](https://storage.googleapis.com/aidbox_sbom/release/2605.18-sbom.json)
-- [2512.12](https://storage.googleapis.com/aidbox_sbom/release/2512.12-sbom.json)
-- [2507.13](https://storage.googleapis.com/aidbox_sbom/release/2507.13-sbom.json)
+- [2611.1](https://storage.googleapis.com/aidbox_sbom/release/2611.1-sbom.json)
+- [2605.21](https://storage.googleapis.com/aidbox_sbom/release/2605.21-sbom.json)
+- [2512.15](https://storage.googleapis.com/aidbox_sbom/release/2512.15-sbom.json)
+- [2507.15](https://storage.googleapis.com/aidbox_sbom/release/2507.15-sbom.json)
 <!-- sbom-links:end -->
 
 ## Vulnerability scanning

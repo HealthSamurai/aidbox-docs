@@ -1,4 +1,5 @@
 ---
+title: SSO with another Aidbox instance
 description: Configure Single Sign-On (SSO) between Aidbox instances for unified authentication and UI access control.
 ---
 

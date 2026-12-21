@@ -278,10 +278,10 @@ Since 2505, [\_has search parameter](../../../../api/rest-api/fhir-search/chaini
 ### $everything
 
 ```
-GET <AIDBOX_BASE_URL>/Organization/<org-id>/fhir/Patient/$everything
+GET <AIDBOX_BASE_URL>/Organization/<org-id>/fhir/Patient/<patient-id>/$everything
 ```
 
-See also [$everything on Patient](../../../../api/rest-api/everything-on-patient.md)
+The `next` links of the result keep the organization path. See also [$everything on Patient](../../../../api/rest-api/everything-on-patient.md#organization-api)
 
 ### $document
 

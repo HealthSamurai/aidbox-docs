@@ -14,7 +14,7 @@ You should have Docker and Docker Compose installed before go further. To get it
 
 To get the Aidbox License:
 
-1. Go the Aidbox user portal [https://aidbox.app](https://aidbox.app/)
+1. Go the Aidbox user portal [https://portal.health-samurai.io](https://portal.health-samurai.io/)
 2. Login to the portal
 3. Create new **self-hosted** Aidbox License or use the license that you already have
 

@@ -1,4 +1,5 @@
 ---
+title: Skip reference validation via request header
 description: FHIR resource validation and profiling with Skip validation of references in resource using request header in Aidbox.
 ---
 

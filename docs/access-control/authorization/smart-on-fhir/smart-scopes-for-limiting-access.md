@@ -120,6 +120,8 @@ SMART v1 `read` equals `rs`, `write` equals `cud`, and `*` equals `cruds`.
 
 Update, patch, and delete don't need `r`. Aidbox loads the current version for PATCH and for the `If-Match` check under the `u` or `d` grant.
 
+Other operations, except [transaction and batch bundles](#scopes-in-transaction-bundles), are denied unless they declare the scopes that grant access to them. See [OAuth Operation Scopes](../../../reference/oauth-operation-scopes.md#scopes-for-custom-operations) for custom operations.
+
 Denied request based on allowed scopes:
 
 ```http
@@ -423,8 +425,8 @@ This functionality is available starting from version 2611.
 
 The `security.smart.patient-compartment` setting (`BOX_SECURITY_SMART_PATIENT_COMPARTMENT`) holds the canonical URL (`url` or `url|version`) of the Patient CompartmentDefinition that limits `patient/...` scopes. A token reaches a resource type only if the compartment lists it with a search parameter. The default, `http://health-samurai.io/fhir/core/CompartmentDefinition/smart-patient`, is the FHIR core Patient compartment, plus `Device` and the patient itself (`{def}` on `Patient`) in R3, R4, and R4B. In R5 and R6 the core compartment already includes `{def}`. If Aidbox can't resolve the URL, it denies patient-level access.
 
-To hide `Group` and `List` from patient apps, copy the default compartment (`GET /fhir/CompartmentDefinition?url=http://health-samurai.io/fhir/core/CompartmentDefinition/smart-patient`), remove `Group` and `List`, keep `Patient` with `param: ["{def}", "link"]`, upload it, and set the setting to its URL. Give it your own `url`: with the FHIR core URL, SMART keeps using the core compartment. An uploaded `code: Patient` compartment also replaces the core one for `$everything`, audit, and `$purge`.
+To hide `Group` and `List` from patient apps, copy the default compartment (`GET /fhir/CompartmentDefinition?url=http://health-samurai.io/fhir/core/CompartmentDefinition/smart-patient`), remove `Group` and `List`, keep `Patient` with `param: ["{def}", "link"]`, upload it, and set the setting to its URL. Give it your own `url`: with the FHIR core URL, SMART keeps using the core compartment. The setting affects SMART only: to use the same compartment for `$everything`, audit, `$purge`, bulk export, and SQL on FHIR, also set [`fhir.compartment.patient`](../../../reference/all-settings.md#fhir.compartment.patient) to its URL.
 
 {% hint style="warning" %}
-Before 2610, SMART used an uploaded `code: Patient` compartment on its own and added `Device`. If you have a custom Patient compartment, set the setting to its URL and list `Device` in it if needed. Add `{def}` to its `Patient` entry, otherwise patient apps can't read, search, or update their own `Patient` record.
+Before 2610, SMART used an uploaded `code: Patient` compartment on its own and added `Device`. If you have a custom Patient compartment, set the setting to its URL and list `Device` in it if needed. Add `{def}` to its `Patient` entry, otherwise patient apps can't read, search, or update their own `Patient` record. Starting from 2611, `$everything`, audit, and `$purge` also ignore an uploaded `code: Patient` compartment until you set [`fhir.compartment.patient`](../../../reference/all-settings.md#fhir.compartment.patient) to its URL.
 {% endhint %}

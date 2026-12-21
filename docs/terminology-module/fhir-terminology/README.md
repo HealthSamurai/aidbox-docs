@@ -1,4 +1,5 @@
 ---
+title: "FHIR Terminology Server and Services"
 description: >-
   Introduction to FHIR terminology framework, canonicals concept, and overview
   of core terminology resources
@@ -10,7 +11,7 @@ Healthcare data exchange relies heavily on coded values to ensure consistent mea
 
 The FHIR terminology module defines how to represent, validate, and exchange coded data through a set of interconnected resources and data types. This system enables healthcare applications to share meaningful data while maintaining semantic precision and supporting various terminology standards like SNOMED CT, LOINC, and ICD-10.
 
-See also: [FHIR Terminology Module Specification](https://build.fhir.org/terminology-module.html)
+See also: [FHIR Terminology Module Specification](https://build.fhir.org/terminology-module.html). For large terminologies such as SNOMED CT, LOINC and RxNorm served from a standalone FHIR terminology server, see [Termbox](https://www.health-samurai.io/termbox).
 
 ## Canonicals
 

@@ -1,4 +1,5 @@
 ---
+title: Local filesystem as artifact registry
 description: >-
   In this tutorial, you will learn how to configure Aidbox to use local filesystem as artifact registry for initialization process.
 ---
@@ -17,7 +18,7 @@ Run the following command to generate a docker compose file:
 
 ```bash
 mkdir -p aidbox && cd aidbox
-curl -JO https://aidbox.app/runme
+curl -JO https://portal.health-samurai.io/runme
 ```
 
 

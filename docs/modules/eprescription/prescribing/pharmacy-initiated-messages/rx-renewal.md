@@ -185,3 +185,13 @@ Content-Type: application/json
   }
 }
 ```
+
+### Refill Count
+
+For `approved`, `approved-with-changes` and `replace`, set `MedicationRequest.dispenseRequest.numberOfRepeatsAllowed` (required) to a whole number from 0 through 98.
+The module sends this count plus one as `NumberOfRefills`, because an RxRenewalResponse counts the first fill too.
+
+For a [controlled prescription](../../epcs/dea-schedules.md):
+
+* the module accepts only `denied` and `replace`
+* `replace` must comply with [DEA schedule checks](../../epcs/dea-schedules.md#schedule-checks)

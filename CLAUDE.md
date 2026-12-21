@@ -52,12 +52,15 @@ Pages can have YAML frontmatter:
 ```markdown
 ---
 hidden: true
+title: Short page title for search
 description: Page description for SEO
 ---
 # Page Title
 ```
 
 - `hidden: true` — page is excluded from orphan-pages lint check
+- `title` — short title for search results: the site uses it in `<title>`, og:title and the structured data instead of the H1. The `# Page Title` H1 stays the heading readers see on the page. Use it when the H1 is longer than about 50 characters, because Google shows about 60 characters of a title and the site appends the section and product name (`Title | Section | Aidbox Docs`) when they fit. Put the search query first and drop filler like "How to configure … for access to the Aidbox UI".
+- `description` — meta description for search results, 150–160 characters. Without it the site takes the first paragraph of the page, or a generic product line.
 
 ### SUMMARY.md Format
 

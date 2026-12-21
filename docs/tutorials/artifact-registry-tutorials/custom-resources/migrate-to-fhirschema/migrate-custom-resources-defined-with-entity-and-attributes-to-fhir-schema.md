@@ -1,4 +1,5 @@
 ---
+title: Migrate Entity and Attributes to FHIR Schema
 description: Step-by-step guide to migrate Aidbox Entity and Attributes custom resources to FHIR Schema format.
 ---
 
