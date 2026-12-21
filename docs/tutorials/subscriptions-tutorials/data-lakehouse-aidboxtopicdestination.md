@@ -1,14 +1,14 @@
 ---
-description: Export FHIR resources to Databricks Unity Catalog managed Delta tables using SQL-on-FHIR ViewDefinitions.
+description: Export complete FHIR resources or selected fields to managed Delta tables in Databricks Unity Catalog.
 ---
 
 # Data Lakehouse AidboxTopicDestination
 
 {% hint style="info" %}
-This functionality is available starting from Aidbox version **2605**.
+Aidbox supports Data Lakehouse from version **2605**. For complete FHIR JSON or Azure Zerobus, use Aidbox **2612** or later with `databricks-module-2612.0.jar`.
 {% endhint %}
 
-This page sets up an `AidboxTopicDestination` that streams FHIR resource changes into a Databricks Unity Catalog managed Delta table. Rows are flattened by a [ViewDefinition](../../modules/sql-on-fhir/defining-flat-views-with-view-definitions.md) so analytics consumers see columns, not nested FHIR JSON.
+This page sets up an `AidboxTopicDestination` that streams FHIR resource changes into a Databricks Unity Catalog managed Delta table. You can store complete FHIR JSON or select columns with a [ViewDefinition](../../modules/sql-on-fhir/defining-flat-views-with-view-definitions.md).
 
 ## Background
 
@@ -63,13 +63,11 @@ Unity Catalog tables come in two flavours:
 
 ## Overview
 
-The module exports FHIR resources from Aidbox to a Delta Lake table in a flattened format using [ViewDefinitions](../../modules/sql-on-fhir/defining-flat-views-with-view-definitions.md) (SQL-on-FHIR).
+Choose a [row format](#data-transformation) before you create the Delta table. You can keep all resource types in one table or project columns for one type.
 
 **Live (streaming) flow.** Aidbox enqueues every resource change in its topics PG queue. The sender batches and pushes them to Databricks via the chosen `writeMode`:
 
 ![Live streaming flow: FHIR changes from clients → Aidbox topics PG queue → Databricks via REST ingest or SQL INSERT.](../../../assets/aidbox-databricks-live.svg)
-
-The flow:
 
 1. A FHIR API client (a user, an integration, a backfill script) sends a `POST` / `PUT` / `DELETE` to Aidbox.
 2. Aidbox persists the resource and enqueues a topic event for the destination in PostgreSQL.
@@ -97,7 +95,7 @@ The module sends the bearer on every Databricks call. The modes differ in which 
 | `managed-zerobus` (default) | only during initial-export (staging vending) | bootstrap + initial-export only               | Zerobus REST (every batch) | Zerobus ingest service, Databricks-side |
 | `managed-sql`               | only during initial-export (staging vending) | every batch (`INSERT` / `ALTER` / `DESCRIBE`) | —                          | SQL warehouse compute                   |
 
-The service principal and the grants it needs are set up in [Installation](#installation) and exercised in the [Usage example](#usage-example-configure-your-first-export) below.
+For live Zerobus delivery, grant the service principal `USE CATALOG` on the catalog, `USE SCHEMA` on the schema, `SELECT` and `MODIFY` on the table, and `CAN USE` on the SQL warehouse for startup checks. See [Installation](#installation) for the staging grants.
 
 ## Output semantics
 
@@ -105,7 +103,9 @@ How writes show up in your Delta table, and how to query the result.
 
 ### Append-only
 
-The module writes every change to a FHIR resource as a **new row**. There are no in-place UPDATEs or DELETEs:
+The module appends a **new row** for each change. For complete FHIR resources,
+use `status` to distinguish creates, updates and deletes. With a ViewDefinition,
+the module adds `is_deleted` to each row.
 
 - **Create** → new row with `is_deleted = 0`
 - **Update** → new row with `is_deleted = 0` (old row remains)
@@ -126,7 +126,7 @@ Use [the read-time projection below](#querying-the-table) to collapse history to
 
 Aidbox persists messages in a PostgreSQL queue and retries them on failure. Both write modes have the same crash-between-commit-and-ack semantics:
 
-- Initial export is **idempotent** for both: the module stages rows in an external Delta, then `MERGE INTO target USING staging ON t.id = s.id WHEN NOT MATCHED THEN INSERT *`. A replay finds the existing rows in the target and inserts zero new ones.
+- For initial export, the module stages ViewDefinition rows and uses `MERGE` to insert missing IDs.
 - Live writes are **at-least-once** for both: the Zerobus REST endpoint has no offset or transaction id; the SQL `INSERT` path has the same constraint. Use the read-time dedup pattern below to collapse duplicates.
 
 ### Querying the table
@@ -143,9 +143,39 @@ SELECT * EXCEPT(rn) FROM (
 WHERE rn = 1 AND is_deleted = 0;
 ```
 
-This is one example, not the only approach. Wrap it in a Databricks SQL view if you reuse it, or skip it if your queries aggregate over history.
+For complete stored resources, use `PARTITION BY resource_type, id` and
+`WHERE rn = 1 AND status <> 'deleted'`. This keeps `Patient/123` and
+`Observation/123` separate.
 
 ## Data transformation
+
+Omit `content` or set it to `full-resource`. Lakehouse rejects `id-only` and `empty`.
+
+### Complete FHIR resources
+
+Omit `viewDefinition` and set `skipInitialExport=true` to stream all resource types from the topic. For `managed-zerobus`, create this table in your catalog and schema.
+
+```sql
+CREATE TABLE aidbox_export.fhir.resources (
+  id STRING,
+  txid BIGINT,
+  cts TIMESTAMP,
+  ts TIMESTAMP,
+  resource_type STRING,
+  status STRING,
+  resource VARIANT
+) USING DELTA;
+```
+
+For `managed-sql`, use `STRING` for `resource`. Both modes store the full FHIR JSON.
+
+For stored resources, `txid` holds the version number, `cts` the creation time and `ts` the last update time. The `status` column records the operation (`created`, `updated` or `deleted`).
+
+### With a ViewDefinition
+
+Set `viewDefinition` to the view's `name`. During live delivery, the module skips resource types that differ from `ViewDefinition.resource`. Check `messagesSkipped` in [`$status`](#status-endpoint).
+
+Use a view that returns one row per event. The module sends the first row and discards any others. If `where` excludes an event, the module can still send a row with no values besides `is_deleted`.
 
 The module:
 
@@ -154,7 +184,7 @@ The module:
 3. **Batches messages** by `batchSize` and `sendIntervalMs` parameters.
 4. **Coerces types per write path**:
    - `managed-sql`: converts Java SQL dates and timestamps to ISO-8601 strings; the SQL warehouse parses them into `DATE` / `TIMESTAMP` columns.
-   - `managed-zerobus`: encodes dates as `int32` epoch-days and timestamps as `int64` epoch-microseconds, as the Zerobus REST wire format requires. The endpoint rejects ISO strings with a `400`.
+   - `managed-zerobus` uses the Delta column types. It sends dates as days since the Unix epoch and timestamps as microseconds since the Unix epoch. Values in `STRING` columns stay strings, even when they look like dates.
 
 See [Output semantics](#output-semantics) for append-only behaviour, at-least-once delivery, and the recommended read-time dedup query.
 
@@ -188,16 +218,16 @@ The module only adds columns on its own. Column drops, renames, or narrowing typ
 ## Initial export
 
 {% hint style="warning" %}
-**Cloud support: AWS S3 only (today)** for the initial-export staging bucket (`s3://...` / `s3a://...`). GCS and Azure ADLS Gen2 are not supported for the staging path.
+**Initial-export staging supports AWS S3 only** (`s3://...` / `s3a://...`).
 {% endhint %}
 
 {% hint style="info" %}
 The same flow described below is also exposed standalone as a FHIR operation: [`$viewdefinition-export`](../../modules/sql-on-fhir/operation-viewdefinition-export.md). Use that operation when you want a one-shot snapshot of a ViewDefinition without standing up a continuous `AidboxTopicDestination`. {% endhint %}
 
-When you create a new destination without `skipInitialExport=true`, the module exports the **current state** of every row in `sof.<view>`.
+Initial export requires a ViewDefinition and reads every row in `sof.<view>`. To limit the snapshot, filter the view. Topic criteria and destination filters apply to live events. To skip the snapshot, set `skipInitialExport=true`.
 
 - **Updates after destination creation** append a new row each (`POST` / `PUT` / `DELETE`), accumulating a full audit trail.
-- **Pre-existing history is not exported.** Initial export reads each resource's current row from `sof.<view>`, not from Aidbox's `_history` table. Run a one-off ETL from `_history` before you create the destination if you need older versions.
+- **Pre-existing history is not exported.** Run a one-off ETL from `_history` before you create the destination if you need older versions.
 
 ### How it works
 
@@ -223,7 +253,7 @@ Relevant fields during initial export:
 - `initialExportProgress_rowsSent`: running row count.
 - `initialExportError`: error message when `initialExportStatus=failed`.
 
-On failure the module retries up to 3 times with exponential backoff (1s → 2s → 4s). The `MERGE INTO ... ON t.id = s.id WHEN NOT MATCHED THEN INSERT *` is idempotent on `id`, so a retry after a lost ack inserts zero new rows.
+On failure the module retries up to 3 times with exponential backoff (1s → 2s → 4s). On retry, `MERGE` skips keys that the target table already contains.
 
 The continuous worker starts polling the PG queue right after destination creation, in parallel with initial export. Initial-export and live writes are not serialized. The MERGE keys on `id`, so a continuous-stream row inserted before initial-export catches up gets skipped by the eventual MERGE pass (idempotent).
 
@@ -240,9 +270,11 @@ For large tables, set `initialExportChunkCount` to split the initial export into
 
 ## Installation
 
+This example uses AWS with S3 staging. For a live subscription on Azure, see [Send audit events to a Delta table](../security-access-control-tutorials/how-to-subscribe-to-audit-events.md#send-audit-events-to-a-delta-table).
+
 ### Prerequisites
 
-- Aidbox **2605** or newer ([install guide](../../getting-started/run-aidbox-locally.md))
+- Aidbox **2612** or newer ([install guide](../../getting-started/run-aidbox-locally.md))
 - A Databricks workspace (Free Edition works for evaluation, paid for production)
 - The [Databricks CLI](https://docs.databricks.com/aws/en/dev-tools/cli/install) installed and authenticated locally. Every Databricks-side operation in the tutorial uses it.
 - An AWS account and **AWS CLI** authenticated locally with permission to create S3 buckets and IAM roles. Initial-export staging lives in an S3 bucket you own, and the IAM trust policy patch needs `iam:UpdateAssumeRolePolicy`.
@@ -297,7 +329,7 @@ export BOX_DATABRICKS_DATA_LAKEHOUSE_CLIENT_SECRET=<sp-client-secret>
 Download the published JAR to your project directory:
 
 ```sh
-curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-deltalake/databricks-module-2605.0.jar
+curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-deltalake/databricks-module-2612.0.jar
 ```
 
 {% endstep %}
@@ -311,7 +343,7 @@ Mount the JAR and point Aidbox at it via env vars:
 ```yaml
 aidbox:
   volumes:
-    - ./databricks-module-2605.0.jar:/databricks-module.jar
+    - ./databricks-module-2612.0.jar:/databricks-module.jar
     # ... other volumes ...
   environment:
     BOX_MODULE_LOAD: io.healthsamurai.databricks.core
@@ -582,7 +614,7 @@ databricks api post /api/2.0/sql/statements --json "$(jq -n \
 
 #### Create the managed Delta target table
 
-Columns must match the ViewDefinition, plus a mandatory `is_deleted INT` (see [Output semantics](#output-semantics)). For the FHIR → SQL type mapping, see [Schema evolution](#schema-evolution).
+This example uses a ViewDefinition. Match its columns and add `is_deleted INT` (see [Output semantics](#output-semantics)). For the FHIR → SQL type mapping, see [Schema evolution](#schema-evolution).
 
 ```sh
 databricks api post /api/2.0/sql/statements --json "$(jq -n \
@@ -733,6 +765,8 @@ databricks grants update external-location "$EXTERNAL_LOCATION_NAME" --json '{
 
 ## AidboxTopicDestination parameters
 
+When you set `skipInitialExport=true`, you can omit `awsRegion` and `stagingTablePath` in either mode.
+
 {% tabs %}
 {% tab title="managed-zerobus mode (default)" %}
 **Required:**
@@ -742,15 +776,14 @@ databricks grants update external-location "$EXTERNAL_LOCATION_NAME" --json '{
 <tr><th width="230">Parameter</th><th width="110">Type</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>viewDefinition</code></td><td>string</td><td>The <code>name</code> field of the ViewDefinition resource (not <code>id</code>)</td></tr>
 <tr><td><code>batchSize</code></td><td>unsignedInt</td><td>Rows per worker tick / batch commit</td></tr>
 <tr><td><code>sendIntervalMs</code></td><td>unsignedInt</td><td>Max time between batched commits, in ms</td></tr>
-<tr><td><code>databricksWorkspaceUrl</code></td><td>string</td><td><code>https://&lt;workspace&gt;.cloud.databricks.com</code></td></tr>
+<tr><td><code>databricksWorkspaceUrl</code></td><td>string</td><td>Workspace URL: <code>https://&lt;workspace&gt;.cloud.databricks.com</code> (AWS) or <code>https://adb-&lt;id&gt;.&lt;n&gt;.azuredatabricks.net</code> (Azure)</td></tr>
 <tr><td><code>databricksWorkspaceId</code></td><td>string</td><td>Numeric workspace ID (e.g. <code>1234567890123456</code>). Composes the Zerobus REST endpoint host</td></tr>
-<tr><td><code>databricksRegion</code></td><td>string</td><td>Workspace AWS region (e.g. <code>us-east-1</code>). Composes the Zerobus REST endpoint host</td></tr>
+<tr><td><code>databricksRegion</code></td><td>string</td><td>Workspace region, such as <code>us-east-1</code> (AWS) or <code>eastus</code> (Azure). Aidbox selects the Zerobus domain from the workspace URL.</td></tr>
 <tr><td><code>tableName</code></td><td>string</td><td>Managed table full name: <code>catalog.schema.table</code></td></tr>
 <tr><td><code>databricksWarehouseId</code></td><td>string</td><td>SQL warehouse ID — used at bootstrap for schema sync + (if initial-export runs) the final <code>MERGE INTO</code>. No warm-warehouse traffic during live writes.</td></tr>
-<tr><td><code>awsRegion</code></td><td>string</td><td>AWS region of the staging bucket</td></tr>
+<tr><td><code>awsRegion</code></td><td>string</td><td>AWS region of the staging bucket. Required for S3 staging</td></tr>
 <tr><td><code>stagingTablePath</code></td><td>string</td><td><code>s3://bucket/path/</code> for the staging Delta table created during initial export (<strong>S3 only</strong> today). Required when <code>skipInitialExport</code> is not <code>true</code></td></tr>
 </tbody>
 </table>
@@ -762,6 +795,7 @@ databricks grants update external-location "$EXTERNAL_LOCATION_NAME" --json '{
 <tr><th width="230">Parameter</th><th width="110">Type</th><th>Description</th></tr>
 </thead>
 <tbody>
+<tr><td><code>viewDefinition</code></td><td>string</td><td>ViewDefinition <code>name</code>. Omit for <a href="#complete-fhir-resources">complete FHIR resources</a> and set <code>skipInitialExport=true</code>.</td></tr>
 <tr><td><code>writeMode</code></td><td>string</td><td><code>managed-zerobus</code> (default) or <code>managed-sql</code>. Omit to get <code>managed-zerobus</code></td></tr>
 <tr><td><code>skipInitialExport</code></td><td>boolean</td><td>Skip initial export of existing data (default: <code>false</code>)</td></tr>
 <tr><td><code>targetFileSizeMb</code></td><td>unsignedInt</td><td>Parquet target size during initial export (default: <code>128</code>)</td></tr>
@@ -780,10 +814,9 @@ databricks grants update external-location "$EXTERNAL_LOCATION_NAME" --json '{
 </thead>
 <tbody>
 <tr><td><code>writeMode</code></td><td>string</td><td>Must be <code>managed-sql</code> (otherwise the default <code>managed-zerobus</code> path is used)</td></tr>
-<tr><td><code>viewDefinition</code></td><td>string</td><td>The <code>name</code> field of the ViewDefinition resource (not <code>id</code>)</td></tr>
 <tr><td><code>batchSize</code></td><td>unsignedInt</td><td>Rows per worker tick / batch commit</td></tr>
 <tr><td><code>sendIntervalMs</code></td><td>unsignedInt</td><td>Max time between batched commits, in ms</td></tr>
-<tr><td><code>databricksWorkspaceUrl</code></td><td>string</td><td><code>https://&lt;workspace&gt;.cloud.databricks.com</code></td></tr>
+<tr><td><code>databricksWorkspaceUrl</code></td><td>string</td><td>Workspace URL: <code>https://&lt;workspace&gt;.cloud.databricks.com</code> (AWS) or <code>https://adb-&lt;id&gt;.&lt;n&gt;.azuredatabricks.net</code> (Azure)</td></tr>
 <tr><td><code>tableName</code></td><td>string</td><td>Managed table full name: <code>catalog.schema.table</code></td></tr>
 <tr><td><code>databricksWarehouseId</code></td><td>string</td><td>SQL warehouse ID</td></tr>
 <tr><td><code>awsRegion</code></td><td>string</td><td>AWS region of the staging bucket</td></tr>
@@ -798,6 +831,7 @@ databricks grants update external-location "$EXTERNAL_LOCATION_NAME" --json '{
 <tr><th width="230">Parameter</th><th width="110">Type</th><th>Description</th></tr>
 </thead>
 <tbody>
+<tr><td><code>viewDefinition</code></td><td>string</td><td>ViewDefinition <code>name</code>. Omit for <a href="#complete-fhir-resources">complete FHIR resources</a> and set <code>skipInitialExport=true</code>.</td></tr>
 <tr><td><code>skipInitialExport</code></td><td>boolean</td><td>Skip initial export of existing data (default: <code>false</code>)</td></tr>
 <tr><td><code>targetFileSizeMb</code></td><td>unsignedInt</td><td>Parquet target size during initial export (default: <code>128</code>)</td></tr>
 <tr><td><code>initialExportChunkCount</code></td><td>unsignedInt</td><td>Cluster-wide number of parallel chunks for hash-partitioned initial export (default <code>1</code> — sequential). See <a href="#large-scale-initial-export">Large-scale initial export</a> for sizing.</td></tr>
@@ -1053,6 +1087,7 @@ Returns a FHIR [Parameters](https://www.hl7.org/fhir/parameters.html) resource:
 
 - `messagesDelivered`: total messages sent to Databricks
 - `messagesQueued`: messages waiting in the PG queue
+- `messagesSkipped`: events skipped since the sender started because their resource type did not match the view. This field appears after the first skip.
 - `messagesInProcess`: messages in flight
 - `messagesDeliveryAttempts`: total delivery attempts, including retries
 - `initialExportStatus`: `not_started`, `export-in-progress`, `completed`, `skipped`, or `failed`
