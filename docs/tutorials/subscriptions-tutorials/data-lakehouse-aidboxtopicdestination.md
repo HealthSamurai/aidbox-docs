@@ -5,7 +5,7 @@ description: Export complete FHIR resources or selected fields to managed Delta 
 # Data Lakehouse AidboxTopicDestination
 
 {% hint style="info" %}
-Aidbox supports Data Lakehouse from version **2605**. For complete FHIR JSON or Azure Zerobus, use Aidbox **2612** or later with `databricks-module-2612.0.jar`.
+Aidbox supports Data Lakehouse from version **2605**. Complete FHIR JSON and Azure Zerobus require at least Aidbox **2612** and module **2612.0**.
 {% endhint %}
 
 This page sets up an `AidboxTopicDestination` that streams FHIR resource changes into a Databricks Unity Catalog managed Delta table. You can store complete FHIR JSON or select columns with a [ViewDefinition](../../modules/sql-on-fhir/defining-flat-views-with-view-definitions.md).
@@ -63,7 +63,7 @@ Unity Catalog tables come in two flavours:
 
 ## Overview
 
-Choose a [row format](#data-transformation) before you create the Delta table. You can keep all resource types in one table or project columns for one type.
+Choose a [row format](#data-transformation) for your Delta table. You can keep all resource types in one table or project columns for one type.
 
 **Live (streaming) flow.** Aidbox enqueues every resource change in its topics PG queue. The sender batches and pushes them to Databricks via the chosen `writeMode`:
 
@@ -153,7 +153,7 @@ Omit `content` or set it to `full-resource`. Lakehouse rejects `id-only` and `em
 
 ### Complete FHIR resources
 
-Omit `viewDefinition` and set `skipInitialExport=true` to stream all resource types from the topic. For `managed-zerobus`, create this table in your catalog and schema.
+Omit `viewDefinition` and set `skipInitialExport=true` to stream all resource types from the topic. For `managed-zerobus`, Aidbox uses the following table schema.
 
 ```sql
 CREATE TABLE aidbox_export.fhir.resources (
@@ -190,29 +190,33 @@ See [Output semantics](#output-semantics) for append-only behaviour, at-least-on
 
 ## Schema evolution
 
-The module maps FHIR / ViewDefinition types to Databricks SQL types as follows:
+Starting with module `LAKEHOUSE_VERSION_TBD`, both `managed-zerobus` and `managed-sql` create the Delta table if it is missing when the destination starts. You choose an existing catalog and schema. You can also [create the table yourself](#create-the-managed-delta-target-table).
 
-| FHIR / ViewDefinition type | Databricks SQL type |
-| -------------------------- | ------------------- |
-| `id`, `string`, `code`     | `STRING`            |
-| `date`                     | `DATE`              |
-| `dateTime`, `instant`      | `TIMESTAMP`         |
-| `integer`, `positiveInt`   | `INT`               |
-| `decimal`                  | `DOUBLE`            |
-| `boolean`                  | `BOOLEAN`           |
+For a ViewDefinition, Aidbox uses the PostgreSQL types in the materialized view to choose types for new Delta columns. A scalar FHIR `instant` takes precedence over the PostgreSQL type.
 
-Both `managed-zerobus` and `managed-sql` run `ALTER TABLE ADD COLUMNS` when the ViewDefinition has new columns. The module triggers this at sender start and on per-batch schema-mismatch (retried once).
+| View column | Delta type |
+| --- | --- |
+| Scalar FHIR `instant` | `TIMESTAMP` |
+| Other `text` columns | `STRING` |
+| `date` | `DATE` |
+| `timestamp with time zone` | `TIMESTAMP` |
+| `timestamp without time zone` | `TIMESTAMP_NTZ` |
+| `integer` | `INT` |
+| `double precision` | `DOUBLE` |
+| `boolean` | `BOOLEAN` |
+
+For example, in an AuditEvent view, `{"name": "event_recorded_at", "path": "recorded", "type": "instant"}` creates a `TIMESTAMP` column. If `event_recorded_at` exists as `STRING`, Aidbox keeps it as `STRING`.
 
 To add a column:
 
 1. Add the column to your ViewDefinition.
-2. Re-materialize: `POST /fhir/ViewDefinition/{id}/$materialize`.
-3. Either delete and recreate the destination, or wait for the next write. Auto-heal catches it on the first batch.
+2. Run `POST /fhir/ViewDefinition/{id}/$materialize` again.
+3. When the destination starts, Aidbox reads the updated view and runs `ALTER TABLE ADD COLUMNS` for missing columns. If Databricks reports a schema mismatch during delivery, Aidbox checks the columns and retries the batch once.
 
 Existing rows will have `NULL` in the new column.
 
 {% hint style="warning" %}
-The module only adds columns on its own. Column drops, renames, or narrowing type changes (e.g., `BIGINT` → `INT`) are not auto-applied. Run the corresponding `ALTER TABLE` yourself.
+Aidbox preserves existing columns and their types. To drop or rename a column or change its type, ask your Databricks administrator.
 {% endhint %}
 
 ## Initial export
@@ -329,7 +333,7 @@ export BOX_DATABRICKS_DATA_LAKEHOUSE_CLIENT_SECRET=<sp-client-secret>
 Download the published JAR to your project directory:
 
 ```sh
-curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-deltalake/databricks-module-2612.0.jar
+curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-deltalake/databricks-module-LAKEHOUSE_VERSION_TBD.jar
 ```
 
 {% endstep %}
@@ -343,7 +347,7 @@ Mount the JAR and point Aidbox at it via env vars:
 ```yaml
 aidbox:
   volumes:
-    - ./databricks-module-2612.0.jar:/databricks-module.jar
+    - ./databricks-module-LAKEHOUSE_VERSION_TBD.jar:/databricks-module.jar
     # ... other volumes ...
   environment:
     BOX_MODULE_LOAD: io.healthsamurai.databricks.core
@@ -614,7 +618,9 @@ databricks api post /api/2.0/sql/statements --json "$(jq -n \
 
 #### Create the managed Delta target table
 
-This example uses a ViewDefinition. Match its columns and add `is_deleted INT` (see [Output semantics](#output-semantics)). For the FHIR → SQL type mapping, see [Schema evolution](#schema-evolution).
+To let Aidbox create the table, skip this step and grant `CREATE_TABLE` on the target schema in [Grant the service principal](#grant-the-service-principal).
+
+To choose the column types yourself, create the table before you start the destination. For the Patient ViewDefinition in this example, include the view columns and `is_deleted INT` (see [Schema evolution](#schema-evolution)).
 
 ```sh
 databricks api post /api/2.0/sql/statements --json "$(jq -n \
@@ -652,7 +658,12 @@ Run this as the catalog owner. It needs `CREATE_SCHEMA` on the catalog and `CREA
 
 #### Grant the service principal
 
-Grant only the set matching your `writeMode`. The SP runs the module at request time; nothing in this set lets it create or destroy catalog-level resources.
+Choose the grants for your `writeMode`. Both modes need `USE_CATALOG` on the catalog, `USE_SCHEMA` on the target schema and `CAN_USE` on the SQL warehouse.
+
+- If Aidbox creates the table, use `["USE_SCHEMA","CREATE_TABLE"]` in the target schema command below. Skip the target table grant.
+- If an administrator creates the table, run the commands below as shown. Grant `SELECT` and `MODIFY` on the table. `MODIFY` lets Aidbox add missing columns.
+
+If Databricks denies `CREATE TABLE` or `ALTER TABLE`, the error includes the SQL an administrator can run.
 
 {% tabs %}
 {% tab title="managed-zerobus" %}
@@ -883,7 +894,7 @@ POST /fhir/AidboxSubscriptionTopic
 
 ### Create + materialize the ViewDefinition
 
-A [ViewDefinition](../../modules/sql-on-fhir/defining-flat-views-with-view-definitions.md) flattens each FHIR resource into a row using [FHIRPath](https://hl7.org/fhirpath/) expressions. The column shape here must match the Databricks target table you created above.
+A [ViewDefinition](../../modules/sql-on-fhir/defining-flat-views-with-view-definitions.md) flattens each FHIR resource into a row using [FHIRPath](https://hl7.org/fhirpath/) expressions. Aidbox uses the view columns to [set up the target table](#schema-evolution).
 
 ```http
 POST /fhir/ViewDefinition
