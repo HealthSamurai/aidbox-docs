@@ -209,6 +209,7 @@ Entry fields, each present only when the event has it:
 * `failureReason`: the first of these that the event has:
   * its `failureReason` detail
   * the description of the Surescripts acknowledgement that a failed transmission or callback records
+  * the error code of that acknowledgement, such as `900`
 * `initiator`: the agent with `requestor: true`, one of:
   * a `User` or a `Practitioner`: `resourceType`, `id`, and `name`
   * the module's scheduler: `name` is `scheduler`
