@@ -460,7 +460,7 @@ For each location whose report failed, the module writes an error log line with 
 The module retries a failed run up to four times, five minutes apart.
 
 After the last attempt, the `EPrescriptionSchedulerJob` has `status` `failed`, and its `statusReason` summarizes the locations whose reports failed, or says why the run generated no report.
-The next hourly run generates the reports that are still missing.
+The next hourly run tries again to generate the reports that failed.
 
 The module sends no alert.
 Set up an alert for a failed run and for an hour without a run.
