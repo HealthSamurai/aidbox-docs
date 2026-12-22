@@ -190,9 +190,30 @@ matcho:
   request-method: get
 ```
 
-This policy accepts `GET /fhir/Practitioner` request with any search parameter, including unsafe ones (e.g. `_include`, `_revinclude`, `_with`, `_assoc`).
+This policy accepts `GET /fhir/Practitioner` request with any search parameter, including unsafe ones that return or test other resources: `_include`, `_revinclude`, `_has`, `_with` and `_assoc`.
 
-You may explicitly restrict _unsafe_ search parameters.
+Aidbox passes the query-string parameters to the policy in `params`, keyed by the parameter name together with its modifier. A request with `_revinclude:iterate=PractitionerRole:practitioner` gives the policy the key `_revinclude:iterate`, and search runs it as a `_revinclude`. The same applies to the `iterate`, `recurse` and `logical` modifiers of `_include` and `_revinclude`. A `_has` key always carries a suffix, for example `_has:PractitionerRole:practitioner:active`. A policy that checks only the bare names, such as `_revinclude: nil?`, lets these forms through.
+
+### Check parameter names with an SQL policy
+
+An SQL policy can compare every parameter name with a pattern, so it refuses all the forms above:
+
+```yaml
+engine: sql
+sql:
+  query: |
+    SELECT {{request-method}} = 'get'
+      AND {{uri}} = '/fhir/Practitioner'
+      AND NOT EXISTS (
+        SELECT 1 FROM jsonb_object_keys({{params}}::jsonb) k
+        WHERE k ~* '^_(include|revinclude|has|with|assoc)(:|$)')
+```
+
+To allow one of these parameters, remove its name from the pattern.
+
+### Check parameter names with a matcho policy
+
+Matcho compares each key in `params` literally, so list every form you want to refuse:
 
 ```yaml
 engine: matcho
@@ -201,10 +222,26 @@ matcho:
   request-method: get
   params:
     _include: nil?
+    "_include:iterate": nil?
+    "_include:recurse": nil?
+    "_include:logical": nil?
     _revinclude: nil?
+    "_revinclude:iterate": nil?
+    "_revinclude:recurse": nil?
+    "_revinclude:logical": nil?
     _with: nil?
     _assoc: nil?
 ```
+
+Matcho can't refuse `_has`, because its key has a variable suffix. Use the SQL policy if you need to refuse `_has`.
+
+### Allow only GET for these checks
+
+`params` holds the query-string parameters. A `POST /fhir/Practitioner/_search` request sends its parameters in the form body, and a policy doesn't see them in `params`. Both examples above allow only `GET`, so Aidbox refuses `POST /_search` for this client. If a policy allows `POST /_search`, a check on `params` doesn't limit its search parameters.
+
+Don't check parameter names with a regular expression on `query-string` either. It holds the raw query string, and Aidbox decodes parameter names after the policy check, so a percent-encoded name such as `_rev%69nclude` doesn't match a `_revinclude` pattern.
+
+To check the resources that `_include` and `_revinclude` add to the response, see [Authorize Inline Requests Mode](../../api/rest-api/fhir-search/include-and-revinclude.md#authorize-inline-requests-mode).
 
 ## Naming
 
