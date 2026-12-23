@@ -216,7 +216,7 @@ The `requestor: false` agents carry their part in `role[].coding[].code`:
 * `approver`: the `Practitioner` who approved it
 
 On failure, and for a permission the operation deleted, an entity names the resource in `what.display` instead of `what.reference`.
-The last entity's `detail[]` holds `permissionCode` and `action` (`grant` or `revoke`).
+The last entity's `detail[]` holds `permissionCode` and `action` (`grant` or `revoke`), except for a bootstrap and for a request without an acting user.
 
 <details>
 
