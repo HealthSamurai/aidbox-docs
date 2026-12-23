@@ -121,7 +121,7 @@ GET /fhir/AuditEvent?type=urn:app:aidbox:e-prescriptions%7Cepcs-sign&date=ge2026
   The outcome follows the reported result.
 * `epcs-timeout`: always a failure, recorded by the scheduler when:
   * a sent message gets no final answer in time
-  * an incoming renewal or change request expires before the pharmacy receives the prescriber's final answer.
+  * an incoming renewal or change request expires before the module confirms that the pharmacy received the prescriber's final answer.
     A [`pending` decision](../prescribing/pharmacy-initiated-messages/rx-renewal.md#pending) is not a final answer.
 
 These details of the `MedicationRequest` entity describe the message:
