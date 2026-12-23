@@ -165,12 +165,13 @@ A prescription or transmission event references a `Location` in `entity[]`.
 These events reference the `Location` their message was first sent from:
 * `epcs-callback`
 * `epcs-timeout` of a message the module sent
-* `epcs-cancel` that a Surescripts callback reports
+* `epcs-cancel` that a Surescripts callback about a `CancelRx` reports
 * `epcs-cancel` of a prescription that a controlled replacement replaced (the message is the replacement)
 
 They keep that `Location` after its `status` becomes `inactive`.
 
 Every other event references the `Location` of the prescriber's `PractitionerRole` at the time the module records the event.
+For the `epcs-cancel` of a prescription that a non-controlled replacement replaced, this is the prescriber of the replacement.
 [Prescribing Controlled Substances](access-management/README.md#prescribing-controlled-substances) describes which of the role's `Location`s counts.
 
 When the module finds no `Location` by these rules, the event references none.
