@@ -5,7 +5,7 @@ description: Export complete FHIR resources or selected fields to managed Delta 
 # Data Lakehouse AidboxTopicDestination
 
 {% hint style="info" %}
-Aidbox supports Data Lakehouse from version **2605**. For complete FHIR JSON or Azure Zerobus, use Aidbox **2612** or later with `databricks-module-2612.0.jar`.
+Aidbox supports Data Lakehouse from version **2605**. Complete FHIR JSON and Azure Zerobus require at least Aidbox **2612** and module **2612.0**.
 {% endhint %}
 
 This page sets up an `AidboxTopicDestination` that streams FHIR resource changes into a Databricks Unity Catalog managed Delta table. You can store complete FHIR JSON or select columns with a [ViewDefinition](../../modules/sql-on-fhir/defining-flat-views-with-view-definitions.md).
@@ -103,13 +103,9 @@ How writes show up in your Delta table, and how to query the result.
 
 ### Append-only
 
-The module appends a **new row** for each change. For complete FHIR resources,
-use `status` to distinguish creates, updates and deletes. With a ViewDefinition,
-the module adds `is_deleted` to each row.
-
-- **Create** → new row with `is_deleted = 0`
-- **Update** → new row with `is_deleted = 0` (old row remains)
-- **Delete** → new row with `is_deleted = 1`
+The module appends rows to the Delta table and leaves previous rows in place.
+For complete FHIR resources, use `status` to distinguish creates, updates and deletes.
+With a ViewDefinition, the module sets `is_deleted` on each result row to `0` for creates and updates or `1` for deletes.
 
 Example: a single patient created, updated twice, then deleted produces four rows with the same `id`:
 
@@ -120,20 +116,16 @@ Example: a single patient created, updated twice, then deleted produces four row
 | `p-1` | `2026-04-03T14:00:00Z`    | `other`  | `Smith-Jones` | `0`          |
 | `p-1` | `2026-04-04T09:00:00Z`    | `other`  | `Smith-Jones` | `1`          |
 
-Use [the read-time projection below](#querying-the-table) to collapse history to "latest row per id, excluding deleted".
-
 ### At-least-once delivery
 
 Aidbox persists messages in a PostgreSQL queue and retries them on failure. Both write modes have the same crash-between-commit-and-ack semantics:
 
 - For initial export, the module stages ViewDefinition rows and uses `MERGE` to insert missing IDs.
-- Live writes are **at-least-once** for both: the Zerobus REST endpoint has no offset or transaction id; the SQL `INSERT` path has the same constraint. Use the read-time dedup pattern below to collapse duplicates.
+- Live writes are **at-least-once** for both: the Zerobus REST endpoint has no offset or transaction id; the SQL `INSERT` path has the same constraint. See [Querying the table](#querying-the-table) for how to handle duplicates.
 
 ### Querying the table
 
-Because the module writes every change as a new row (and `managed-*` modes can deliver duplicates on crash-replay), querying the table directly returns full history plus possible dupes. Most analytics workloads (cohort builds, longitudinal queries, time-windowed aggregates) want this: full event history is the point.
-
-If your query needs "latest state per resource", one common SQL pattern is window-function dedup. Add a timestamp column to your ViewDefinition (e.g. `meta.lastUpdated` as `ts`) and:
+For a ViewDefinition that returns one row per resource version, use the following query to select the latest version of each resource and exclude deleted resources. Include `getAidboxTs()` as `ts` in the view.
 
 ```sql
 SELECT * EXCEPT(rn) FROM (
@@ -142,6 +134,8 @@ SELECT * EXCEPT(rn) FROM (
 )
 WHERE rn = 1 AND is_deleted = 0;
 ```
+
+For a view with one row per `Claim.item`, `PARTITION BY id` with `rn = 1` keeps a single item per Claim. To distinguish items in the same Claim version, add a column with `"path": "sequence"` inside the `forEach` block.
 
 For complete stored resources, use `PARTITION BY resource_type, id` and
 `WHERE rn = 1 AND status <> 'deleted'`. This keeps `Patient/123` and
@@ -175,18 +169,18 @@ For stored resources, `txid` holds the version number, `cts` the creation time a
 
 Set `viewDefinition` to the view's `name`. During live delivery, the module skips resource types that differ from `ViewDefinition.resource`. Check `messagesSkipped` in [`$status`](#status-endpoint).
 
-Use a view that returns one row per event. The module sends the first row and discards any others. If `where` excludes an event, the module can still send a row with no values besides `is_deleted`.
+Starting with module `LAKEHOUSE_VERSION_TBD`, the destination sends every row the view returns for a live event. With `"forEach": "item"`, a Claim with two items produces two rows with the same Claim ID. If `where` filters out the Claim, the destination sends nothing.
 
 The module:
 
 1. **Applies the ViewDefinition** to transform each FHIR resource using the specified ViewDefinition SQL.
 2. **Adds a deletion flag**: `is_deleted = 0` for create/update, `is_deleted = 1` for delete operations.
-3. **Batches messages** by `batchSize` and `sendIntervalMs` parameters.
+3. **Queues each row as a separate message** and groups messages into batches using `batchSize` and `sendIntervalMs`.
 4. **Coerces types per write path**:
    - `managed-sql`: converts Java SQL dates and timestamps to ISO-8601 strings; the SQL warehouse parses them into `DATE` / `TIMESTAMP` columns.
    - `managed-zerobus` uses the Delta column types. It sends dates as days since the Unix epoch and timestamps as microseconds since the Unix epoch. Values in `STRING` columns stay strings, even when they look like dates.
 
-See [Output semantics](#output-semantics) for append-only behaviour, at-least-once delivery, and the recommended read-time dedup query.
+See [Output semantics](#output-semantics) for how to query the rows and handle retries.
 
 ## Schema evolution
 
@@ -226,7 +220,7 @@ The same flow described below is also exposed standalone as a FHIR operation: [`
 
 Initial export requires a ViewDefinition and reads every row in `sof.<view>`. To limit the snapshot, filter the view. Topic criteria and destination filters apply to live events. To skip the snapshot, set `skipInitialExport=true`.
 
-- **Updates after destination creation** append a new row each (`POST` / `PUT` / `DELETE`), accumulating a full audit trail.
+- **Live delivery** appends the rows the view returns for each change after destination creation.
 - **Pre-existing history is not exported.** Run a one-off ETL from `_history` before you create the destination if you need older versions.
 
 ### How it works
@@ -329,7 +323,7 @@ export BOX_DATABRICKS_DATA_LAKEHOUSE_CLIENT_SECRET=<sp-client-secret>
 Download the published JAR to your project directory:
 
 ```sh
-curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-deltalake/databricks-module-2612.0.jar
+curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-deltalake/databricks-module-LAKEHOUSE_VERSION_TBD.jar
 ```
 
 {% endstep %}
@@ -343,7 +337,7 @@ Mount the JAR and point Aidbox at it via env vars:
 ```yaml
 aidbox:
   volumes:
-    - ./databricks-module-2612.0.jar:/databricks-module.jar
+    - ./databricks-module-LAKEHOUSE_VERSION_TBD.jar:/databricks-module.jar
     # ... other volumes ...
   environment:
     BOX_MODULE_LOAD: io.healthsamurai.databricks.core
@@ -1085,7 +1079,7 @@ Returns a FHIR [Parameters](https://www.hl7.org/fhir/parameters.html) resource:
 }
 ```
 
-- `messagesDelivered`: total messages sent to Databricks
+- `messagesDelivered`: total messages delivered to Databricks. Each ViewDefinition result row counts as one message.
 - `messagesQueued`: messages waiting in the PG queue
 - `messagesSkipped`: events skipped since the sender started because their resource type did not match the view. This field appears after the first skip.
 - `messagesInProcess`: messages in flight
