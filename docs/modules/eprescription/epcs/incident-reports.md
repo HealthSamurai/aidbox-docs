@@ -21,10 +21,10 @@ An event names its location with an entity whose `what.reference` or `what.displ
 ## Report Dates
 
 A report covers one calendar day in the **reports timezone**, the time zone of your clinics.
-Set it with the `REPORTS_TIMEZONE` environment variable.
+Set the reports timezone with the `REPORTS_TIMEZONE` environment variable.
 
 The report of a day lists the events whose `recorded` time is in that day.
-The module generates it within about an hour after the day ends.
+The module generates the report within about an hour after the day ends.
 After you change `REPORTS_TIMEZONE`, the first report covers the time from the end of the previous report to the end of its own date in the new time zone.
 
 A location's first report is for the later of these days:
@@ -34,10 +34,10 @@ A location's first report is for the later of these days:
 
 ## Access Policy
 
-Both routes below need an [acting user](access-management/configure-access-policies.md#acting-user) who is an administrator or an approver at the `Location` in the path.
-Write an [AccessPolicy](access-management/configure-access-policies.md#access-policies) that lets your access managers call them.
+The routes that [list](#list-the-reports) and [download](#download-a-report) the reports need an [acting user](access-management/configure-access-policies.md#acting-user) who is an administrator or an approver at the `Location` in the path.
+Write an [AccessPolicy](access-management/configure-access-policies.md#access-policies) that lets your access managers call both routes.
 
-The module records a refused call of an acting user as an [`epcs-incident-report-access`](audit-events.md#incident-report-access-events) event, and the location's report of that day lists it.
+When the module refuses an acting user, it records the call as an [`epcs-incident-report-access`](audit-events.md#incident-report-access-events) event, and the location's report of that day lists it.
 
 ## List the Reports
 
@@ -91,8 +91,8 @@ Row `status`:
 * `generated`: the report exists.
   `entryTotal` is the number of its entries, and `timeZone` is the reports timezone it was generated with.
 * `missing`: the location has no stored report of that date.
-  The module tries again every hour to generate the reports after the location's latest report (see [Monitor the Incident Reports](#monitor-the-incident-reports)).
-  A missing date before the latest report stays missing.
+  * If the date is after the location's latest report, the module tries every hour to generate the report (see [Monitor the Incident Reports](#monitor-the-incident-reports)).
+  * If the date is before the latest report, it stays missing.
 
 <details>
 
@@ -112,6 +112,16 @@ GET /e-prescription/audit/incident-reports/<Location id>/2027-01-05
 Query parameters:
 
 * `format` (optional): `json`, the default, or `csv`.
+
+<details>
+
+<summary>Error Responses</summary>
+
+* `403`: the request has no acting user, or the acting user is not an administrator or an approver at the location.
+* `404`: the module has no report of the location for that date.
+* `422`: the date in the path is not written as `YYYY-MM-DD`, or `format` is neither `json` nor `csv`.
+
+</details>
 
 ### JSON Response
 
@@ -208,8 +218,8 @@ Entry fields, each present only when the event has it:
 * `outcome`: `success` for the `AuditEvent.outcome` `0`, and `failure` for `4`, `8`, and `12`.
 * `failureReason`: the first of these that the event has:
   * its `failureReason` detail
-  * the description of the Surescripts acknowledgement that a failed transmission or callback records, unless that acknowledgement reports a success
-  * the error code of that acknowledgement, such as `900`
+  * the description of the Surescripts error that a failed transmission or callback records
+  * the code of that Surescripts error, such as `900`
 * `initiator`: the agent with `requestor: true`, one of:
   * a `User` or a `Practitioner`: `resourceType`, `id`, and `name`
   * the module's scheduler: `name` is `scheduler`
@@ -227,9 +237,11 @@ Entry fields, each present only when the event has it:
 Names:
 
 * Each `name` is the resource's name when the module generated the report.
+  A resource without a name has no `name` field.
 * The `name` of a `User` is the name of the `Practitioner` in its `fhirUser`, otherwise the `User`'s own name, otherwise its login.
-* A resource that Aidbox doesn't store, such as a deleted `Patient`, has the `name` `unavailable`.
-  So does a prescription whose referenced `Medication` Aidbox doesn't store.
+* The `name` is `unavailable` for:
+  * a resource that Aidbox doesn't store, such as a deleted `Patient`
+  * a prescription whose referenced `Medication` Aidbox doesn't store
 
 ### CSV Response
 
@@ -259,7 +271,7 @@ AuditEvent ID,Recorded,Event code,Event system,Event display,Outcome,Outcome des
 
 The CSV has:
 
-1. an info block of `label,value` rows: location name, location ID, report date, period start, period end, time zone, generated at, and total entries
+1. an info block of `label,value` rows about the report
 2. an empty row
 3. a row of column headers
 4. one row per entry, in the order of the JSON entries
@@ -271,16 +283,6 @@ To keep a spreadsheet from running a cell as a formula, the module adds a leadin
 
 * `=`, `+`, `-`, or `@`, or their full-width forms
 * a tab, a carriage return, or a line feed
-
-<details>
-
-<summary>Error Responses</summary>
-
-* `403`: the request has no acting user, or the acting user is not an administrator or an approver at the location.
-* `404`: the module has no report of the location for that date.
-* `422`: the date in the path is not written as `YYYY-MM-DD`, or `format` is neither `json` nor `csv`.
-
-</details>
 
 ## Record Your Own Events
 
@@ -325,8 +327,8 @@ A refused sign-in:
 }
 ```
 
-An event that an automated system started names that system in the agent.
-This one also happened before it was saved, so it carries `period`:
+A failed backup that an automated system started.
+The EHR saved this event hours after the failure, so `period` holds the time of the failure:
 
 ```json
 {
@@ -370,7 +372,7 @@ Fields:
 * `recorded`: the time you save the event.
   Save the event when the activity happens.
   If you save it later, put the time of the activity into `period`.
-  The report of the day of `recorded` lists the event, so an activity of Monday that you save on Tuesday is in Tuesday's report, and Monday's report doesn't change.
+  The report for the day of `recorded` lists the event, so a Monday activity that you save on Tuesday is in Tuesday's report.
 * `type`: the kind of event, as a coding of your own or of a standard code system.
 * `outcome`: `0` for a success, or `4`, `8`, or `12` for a minor, a serious, or a major failure.
 * `agent[]` with `requestor: true`: who started the activity, when someone did.
@@ -460,7 +462,7 @@ The module's scheduler generates the reports with the hourly task `generate-inci
 For each location whose report failed, the module writes an error log line with the reason.
 The module retries a failed run up to four times, five minutes apart.
 
-After the last attempt, the `EPrescriptionSchedulerJob` has `status` `failed`, and its `statusReason` summarizes the locations whose reports failed, or says why the run generated no report.
+When every attempt fails, the run's `EPrescriptionSchedulerJob` gets the `status` `failed`, and its `statusReason` summarizes the locations whose reports failed, or says why the run generated no report.
 The next hourly run tries again to generate the reports that failed.
 
 The module sends no alert.
