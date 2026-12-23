@@ -208,7 +208,7 @@ Entry fields, each present only when the event has it:
 * `outcome`: `success` for the `AuditEvent.outcome` `0`, and `failure` for `4`, `8`, and `12`.
 * `failureReason`: the first of these that the event has:
   * its `failureReason` detail
-  * the description of the Surescripts acknowledgement that a failed transmission or callback records
+  * the description of the Surescripts acknowledgement that a failed transmission or callback records, unless that acknowledgement reports a success
   * the error code of that acknowledgement, such as `900`
 * `initiator`: the agent with `requestor: true`, one of:
   * a `User` or a `Practitioner`: `resourceType`, `id`, and `name`
