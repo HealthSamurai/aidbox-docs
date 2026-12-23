@@ -80,7 +80,9 @@ GET /fhir/AuditEvent?type=urn:app:aidbox:e-prescriptions%7Cepcs-sign&date=ge2026
 
 * `type`: `urn:app:aidbox:e-prescriptions|<code>`, with several codes separated by commas
 * `date`: the time the module recorded the event
-* `entity`: `MedicationRequest/<id>`, for the events of one prescription
+* `entity`: `MedicationRequest/<id>`, for the events of one prescription, or `Location/<id>`, for the events at one [location](#event-location).
+  A failed [access event](#epcs-access-events) names its `Location` only in `what.display`, so this search doesn't find it.
+  To find them, search by `type` and `date`, and match `entity[].what.display` against `Location/<id>`.
 
 ## Event Fields
 
@@ -119,13 +121,16 @@ GET /fhir/AuditEvent?type=urn:app:aidbox:e-prescriptions%7Cepcs-sign&date=ge2026
   The outcome follows the reported result.
 * `epcs-timeout`: always a failure, recorded by the scheduler when:
   * a sent message gets no final answer in time
-  * an incoming renewal or change request expires before the prescriber answers it
+  * an incoming renewal or change request expires before the module confirms that the pharmacy received the prescriber's final answer.
+    A [`pending` decision](../prescribing/pharmacy-initiated-messages/rx-renewal.md#pending) is not a final answer.
 
 These details of the `MedicationRequest` entity describe the message:
 
 * `transportCallNumber`: the number of the call for that message
 * `transmissionStatus`: the [message status](../prescribing/newrx-message.md#statuses-description) after the call
 * `deliveryResult`: the result Surescripts reported
+* `cancelRxResponseType`: only on the `epcs-callback` of a `CancelRxResponse`, the pharmacy's decision, `approved` or `denied`.
+  Use it to tell a pharmacy's denial from a delivery error.
 
 <details>
 
@@ -153,6 +158,48 @@ These details of the `MedicationRequest` entity describe the message:
 
 </details>
 
+## Event Location
+
+A prescription or transmission event references a `Location` in `entity[]`.
+
+These events reference the `Location` their message was first sent from:
+* `epcs-callback`
+* `epcs-timeout` of a message the module sent
+* `epcs-cancel` that a Surescripts callback about a `CancelRx` reports
+* `epcs-cancel` of a prescription that a controlled replacement replaced (the message is the replacement)
+
+They keep that `Location` after its `status` becomes `inactive`.
+
+Every other event references the `Location` of the prescriber's `PractitionerRole` at the time the module records the event.
+For the `epcs-cancel` of a prescription that a non-controlled replacement replaced, this is the prescriber of the replacement.
+[Prescribing Controlled Substances](access-management/README.md#prescribing-controlled-substances) describes which of the role's `Location`s counts.
+
+When the module finds no `Location` by these rules, the event references none.
+
+### Deleted Location
+
+When the `Location` a message was first sent from was deleted, the events that reference it name it with an identifier-only reference.
+`AuditEvent?entity=Location/<id>` doesn't find these events, and `AuditEvent?entity:identifier=urn:app:aidbox:e-prescriptions:aidbox-resource-id|<id>` does.
+To keep them searchable by `Location/<id>`, [retire a `Location`](enable-epcs.md#retire-a-location) instead of deleting it.
+
+<details>
+
+<summary>Identifier-Only Location Reference</summary>
+
+```json
+{
+  "what": {
+    "type": "Location",
+    "identifier": {
+      "system": "urn:app:aidbox:e-prescriptions:aidbox-resource-id",
+      "value": "loc-11223"
+    }
+  }
+}
+```
+
+</details>
+
 ## EPCS Access Events
 
 * `epcs-access-admin-bootstrap`: a user [bootstraps the first administrator](access-management/bootstrap-the-first-administrator.md) at a location.
@@ -169,7 +216,7 @@ The `requestor: false` agents carry their part in `role[].coding[].code`:
 * `approver`: the `Practitioner` who approved it
 
 On failure, and for a permission the operation deleted, an entity names the resource in `what.display` instead of `what.reference`.
-The last entity's `detail[]` holds `permissionCode` and `action` (`grant` or `revoke`).
+The last entity's `detail[]` holds `permissionCode` and `action` (`grant` or `revoke`), except for a bootstrap and for a request without an acting user.
 
 <details>
 
