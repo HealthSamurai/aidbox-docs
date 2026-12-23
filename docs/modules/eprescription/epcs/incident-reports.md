@@ -17,6 +17,7 @@ A report lists the `AuditEvent` resources that name its location and are one of:
 * an event that [your EHR records](#record-your-own-events) with the incident report marker, whatever its outcome.
 
 An event names its location with an entity whose `what.reference` or `what.display` is `Location/<id>`.
+After you delete a `Location`, its reports miss the prescription events that the module records from then on.
 
 ## Report Dates
 
@@ -25,7 +26,7 @@ Set the reports timezone with the `REPORTS_TIMEZONE` environment variable.
 
 The report of a day lists the events whose `recorded` time is in that day.
 The module generates the report within about an hour after the day ends.
-After you change `REPORTS_TIMEZONE`, the first report covers the time from the end of the previous report to the end of its own date in the new time zone.
+After you change `REPORTS_TIMEZONE`, the first report starts where the previous report ended and ends at midnight in the new time zone, so it covers more or fewer than 24 hours.
 
 A location's first report is for the later of these days:
 
@@ -225,7 +226,7 @@ Entry fields, each present only when the event has it:
   * the module's scheduler: `name` is `scheduler`
   * any other agent: its `who.reference` as `reference`, its `who.display` as `name`, or both
 * `location`: the report's location.
-* `prescription`, `patient`, `practitioner`: the `MedicationRequest`, `Patient`, and `Practitioner` that the event references in `entity[]`.
+* `prescription`, `patient`, `practitioner`: the `MedicationRequest`, `Patient`, and `Practitioner` that the event references in `entity[]` as `<resource type>/<id>`.
   The `name` of a prescription is its medication's name.
 * `accessChange`, on an EPCS access event:
   * `permissionCode` and `action` (`grant` or `revoke`)
