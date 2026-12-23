@@ -89,7 +89,9 @@ or:
 ### Retire a Location
 
 To retire a `Location`, set its `status` to `inactive`.
-If you delete it, the [audit events](audit-events.md#deleted-location) that the module records later about messages sent from it name it by identifier only, and a search by `entity=Location/<id>` doesn't find them.
+If you delete it:
+* The module can fail to save later updates of a pharmacy's renewal or change request that references it, such as the delivery of the prescriber's answer or the request's expiration.
+* The [audit events](audit-events.md#deleted-location) that the module records later about messages sent from it name it by identifier only, and a search by `entity=Location/<id>` doesn't find them.
 
 ## Appoint the Access Managers
 
