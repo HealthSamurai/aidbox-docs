@@ -132,7 +132,7 @@ Aidbox produces audit events for significant events:
 * FHIR CRUD & Search operations for Patient compartment resources (with Patient-specific BALP profiles)
 * User login and logout events (custom Aidbox event types, not BALP-conformant)
 * Password change events (DICOM subtype `110139`)
-* SQL operations via `$psql`/`$sql` (custom `aidbox/sql-interaction` type, not BALP-conformant)
+* SQL operations via `$psql`/`$sql` and [AidboxQuery](#aidboxquery-auditevent) (custom `aidbox/sql-interaction` type, not BALP-conformant)
 * Bundle transaction entries (each entry audited individually with BALP profiles)
 
 ### BALP profile selection
@@ -215,6 +215,37 @@ When you update a Patient resource, the generated AuditEvent uses the `IHE.Basic
   ]
 }
 ```
+
+### AidboxQuery AuditEvent
+
+Each call to an [AidboxQuery](../api/rest-api/aidbox-search.md#aidboxquery) (`$query`) produces an AuditEvent with type `110112` and subtype `sql` (display `$query operation`). The event carries:
+
+* the request id, in an entity of type `XrequestId`
+* the SQL with the parameter values inlined, base64-encoded in `entity.query` and as plain text in `entity.description`
+
+Aidbox also records the patients the result refers to. It reads every result row that has a `resource_type` column and a `resource` column holding the resource in Aidbox format, and applies the [Patient compartment](https://www.hl7.org/fhir/compartmentdefinition-patient.html) paths to it. For each Patient reference it finds, Aidbox produces a separate AuditEvent that adds the Patient as an entity with type `1` and role `1`. A result without such rows produces one AuditEvent with no patients.
+
+```sql
+-- One AuditEvent per Patient that the returned Observations reference
+SELECT o.id, o.resource_type, o.resource
+FROM observation o
+WHERE o.resource #>> '{status}' = {{params.status}}
+
+-- One AuditEvent with no patients: the rows have no resource_type and resource columns
+SELECT o.id, o.resource #>> '{code,text}' AS code
+FROM observation o
+
+-- One AuditEvent with no patients: an aggregate
+SELECT count(*) FROM observation
+```
+
+{% hint style="warning" %}
+A row that holds a Patient adds no entity for that Patient. Aidbox adds only the patients a resource references, which for a Patient means `Patient.link`. To audit a list of patients, return rows of resources that reference them, or publish your own AuditEvent with [`$aidbox-audit`](#publish-audit-events-from-your-application).
+{% endhint %}
+
+{% hint style="warning" %}
+Parameter values appear in the AuditEvent as plain text. A query that takes a patient name or another identifier as a parameter writes that value to the audit trail.
+{% endhint %}
 
 ### Password change AuditEvent
 
@@ -382,6 +413,7 @@ Aidbox also provides ways to [extend](../modules/observability/logs/extending-ai
 | Bundle transaction | Yes | Per-entry BALP profiles | Each entry gets its own AuditEvent |
 | Password change | Yes | No (DICOM `110139`) | See [Password change AuditEvent](#password-change-auditevent) |
 | `$psql` / `$sql` | Yes | No (`aidbox/sql-interaction`) | Custom Aidbox type system |
+| AidboxQuery (`$query`) | Yes | No (`aidbox/sql-interaction`) | One AuditEvent per Patient referenced by the result rows, see [AidboxQuery AuditEvent](#aidboxquery-auditevent) |
 | User login/logout | Yes | No (custom) | Not BALP-conformant |
 | GraphQL | Indirect | Via underlying FHIR calls | The GraphQL query text is not captured; only the translated FHIR operations are audited |
 | Bulk `$import` / `$load` | Operation only | No (subtype `$import` / `$load`) | One AuditEvent per operation, imported resources get no AuditEvents |
