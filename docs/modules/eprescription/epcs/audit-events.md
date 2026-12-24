@@ -158,9 +158,10 @@ These details of the `MedicationRequest` entity describe the message:
 * `epcs-access-admin-bootstrap`: a user [bootstraps the first administrator](access-management/bootstrap-the-first-administrator.md) at a location.
 * `epcs-access-change-request-creation`: an administrator [requests a change](access-management/access-change-requests.md#request-a-change).
 * `epcs-access-change-request-approval`: a user [approves an access-change request](access-management/access-change-requests.md#approve-an-access-change-request), and the module grants or revokes the permission.
+  This includes an [administrator's approval](access-management/access-change-requests.md#administrator-approval) of a pending revocation.
 * `epcs-access-change-request-cancellation`: a user [cancels an access-change request](access-management/access-change-requests.md#cancel-an-access-change-request).
-* `epcs-access-immediate-revocation`: the module completes an [immediate revocation](access-management/access-change-requests.md#immediate-revocation).
-  Always a success: the module records a refused immediate revocation as a failed `epcs-access-change-request-creation`.
+* `epcs-access-immediate-revocation`: an administrator requests a revocation, and the module completes it at once as an [immediate revocation](access-management/access-change-requests.md#immediate-revocation).
+  Always a success: if the module refuses the request, it records a failed `epcs-access-change-request-creation`.
 
 The `requestor: false` agents carry their part in `role[].coding[].code`:
 
