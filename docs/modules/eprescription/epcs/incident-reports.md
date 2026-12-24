@@ -287,8 +287,13 @@ To keep a spreadsheet from running a cell as a formula, the module adds a leadin
 
 ## Record Your Own Events
 
-The module doesn't see the auditable events that happen in your EHR, such as a refused sign-in.
-Save each of them to Aidbox as an `AuditEvent` with the **incident report marker**, and the report of its location lists it.
+The module doesn't see some auditable events, such as:
+
+* a refused sign-in to your EHR
+* an attempt to change or delete a controlled prescription that your AccessPolicies refuse
+* a change of an EPCS access permission (`EPrescriptionAccessPermission`) made directly in Aidbox
+
+Save each of these events to Aidbox as an `AuditEvent` with the **incident report marker**, and the report of its location lists it.
 
 A refused sign-in:
 
