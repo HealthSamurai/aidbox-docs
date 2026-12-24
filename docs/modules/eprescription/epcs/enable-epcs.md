@@ -46,8 +46,11 @@ Check every policy that applies to your users and clients.
 
 ### If Your EHR Updates Its Own Records
 
-Your EHR can create its own `Provenance`, `Binary`, and `DocumentReference` records with `POST` without touching the module's records.
-To let it update or delete its own records, keep the grant away from the module's records:
+Your EHR can create its own `Provenance`, `Binary`, and `DocumentReference` records with `POST`.
+Don't grant a `POST` whose body has an `id` that starts with `practitioner-log-` or `incident-report-`, as in the example below.
+Aidbox saves the record with that `id`, and the module can't store its own practitioner log or incident report when the id is taken.
+
+To let your EHR update or delete its own records, keep the grant away from the module's records:
 
 * `DocumentReference`: the id of every module record starts with `practitioner-log-` or `incident-report-`.
   Grant writes only for other ids, as in the example below.
@@ -67,10 +70,15 @@ engine: complex
 link:
   - reference: Client/my-ehr
 or:
-  - engine: matcho
-    matcho:
-      request-method: post
-      uri: '#^/(fhir/)?(Provenance|Binary)$'
+  - engine: complex
+    and:
+      - engine: matcho
+        matcho:
+          request-method: post
+          uri: '#^/(fhir/)?(Provenance|Binary)$'
+      - engine: sql
+        sql:
+          query: SELECT COALESCE({{resource.id}} NOT LIKE 'practitioner-log-%' AND {{resource.id}} NOT LIKE 'incident-report-%', true)
   - engine: complex
     and:
       - engine: matcho
