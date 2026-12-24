@@ -15,10 +15,11 @@ This functionality is available starting from Aidbox version **2602**.
 
 | Aidbox | Connector JAR | Profile URL |
 | --- | --- | --- |
-| ≥ 2604 | `topic-destination-sns-2604.0.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-awssnsBestEffortProfile`<br>`http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-awssnsAtLeastOnceProfile` |
+| ≥ `AIDBOX_VERSION` | `topic-destination-sns-SNS_VERSION.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-awssnsBestEffortProfile`<br>`http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-awssnsAtLeastOnceProfile` |
+| 2604 ≤ v < `AIDBOX_VERSION` | `topic-destination-sns-2604.0.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-awssnsBestEffortProfile`<br>`http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-awssnsAtLeastOnceProfile` |
 | < 2604 | `topic-destination-sns-2602.1.jar` | `http://aidbox.app/StructureDefinition/aidboxtopicdestination-aws-sns-best-effort`<br>`http://aidbox.app/StructureDefinition/aidboxtopicdestination-aws-sns-at-least-once` |
 
-Examples below use the ≥ 2604 form. On older Aidbox, swap both the JAR and the `meta.profile` URL. Redeploy the JAR when crossing the 2604 boundary — older JARs register profiles via a legacy path the new validator no longer honors.
+When you upgrade to `AIDBOX_VERSION`, install the matching JAR so Aidbox can load the destination profiles from the module.
 {% endhint %}
 
 ## Objectives
@@ -78,7 +79,7 @@ services:
   aidbox:
     # ... existing aidbox configuration ...
     volumes:
-      - ./topic-destination-sns-2602.1.jar:/topic-destination-sns.jar
+      - ./topic-destination-sns-SNS_VERSION.jar:/topic-destination-sns.jar
     environment:
       BOX_MODULE_LOAD: io.healthsamurai.topic-destination.sns.core
       BOX_MODULE_JAR: "/topic-destination-sns.jar"
@@ -90,7 +91,7 @@ services:
 Download **.jar** SNS module file from [our bucket](https://console.cloud.google.com/storage/browser/aidbox-modules/topic-destination-aws-sns) and place it next to **docker-compose.yaml**.
 
 ```sh
-curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-aws-sns/topic-destination-sns-2602.1.jar
+curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-aws-sns/topic-destination-sns-SNS_VERSION.jar
 ```
 
 ### 4. Start services

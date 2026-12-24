@@ -9,10 +9,11 @@ description: Integrate Aidbox Topic-Based Subscriptions with ActiveMQ using AMQP
 
 | Aidbox | Connector JAR | Profile URL |
 | --- | --- | --- |
-| ≥ 2604 | `topic-destination-amqp-2604.0.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-amqp10AtLeastOnceProfile` |
+| ≥ `AIDBOX_VERSION` | `topic-destination-amqp-AMQP_VERSION.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-amqp10AtLeastOnceProfile` |
+| 2604 ≤ v < `AIDBOX_VERSION` | `topic-destination-amqp-2604.0.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-amqp10AtLeastOnceProfile` |
 | < 2604 | `topic-destination-amqp-2509.4.jar` | `http://aidbox.app/StructureDefinition/aidboxtopicdestination-amqp-1-0-at-least-once` |
 
-Examples below use the ≥ 2604 form. On older Aidbox, swap both the JAR and the `meta.profile` URL. Redeploy the JAR when crossing the 2604 boundary — older JARs register profiles via a legacy path the new validator no longer honors.
+When you upgrade to `AIDBOX_VERSION`, install the matching JAR so Aidbox can load the destination profiles from the module.
 {% endhint %}
 
 ## Objectives
@@ -71,20 +72,20 @@ Both versions support AMQP 1.0 protocol, making them compatible with Aidbox's `a
 2.  Download **.jar** AMQP module file from [our bucket](https://storage.googleapis.com/aidbox-modules) and place it next to **docker-compose.yaml**.
 
     ```sh
-    curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-amqp/topic-destination-amqp-2604.0.jar
+    curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-amqp/topic-destination-amqp-AMQP_VERSION.jar
     ```
 3.  Add jar module file to Aidbox:
 
     ```yaml
         volumes:
         # module jar to turn on AMQP support
-        - ./topic-destination-amqp-2604.0.jar:/topic-destination-amqp-2604.0.jar
+        - ./topic-destination-amqp-AMQP_VERSION.jar:/topic-destination-amqp-AMQP_VERSION.jar
     ```
 
     Set envs to import it on start:
 
     ```yaml
-       BOX_MODULE_JAR: "/topic-destination-amqp-2604.0.jar"
+       BOX_MODULE_JAR: "/topic-destination-amqp-AMQP_VERSION.jar"
        BOX_MODULE_LOAD: io.healthsamurai.topic-destination.amqp.core
     ```
 4.  Start the services.

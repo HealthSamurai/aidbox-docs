@@ -13,10 +13,11 @@ This functionality is available starting from version 2507 and requires [FHIR Sc
 
 | Aidbox | Connector JAR | Profile URL |
 | --- | --- | --- |
-| ≥ 2604 | `topic-destination-clickhouse-2604.0.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-clickHouseProfile`<br>`http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-clickHouseAtLeastOnceProfile` |
+| ≥ `AIDBOX_VERSION` | `topic-destination-clickhouse-CLICKHOUSE_VERSION.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-clickHouseProfile`<br>`http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-clickHouseAtLeastOnceProfile` |
+| 2604 ≤ v < `AIDBOX_VERSION` | `topic-destination-clickhouse-2604.0.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-clickHouseProfile`<br>`http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-clickHouseAtLeastOnceProfile` |
 | < 2604 | `topic-destination-clickhouse-2512.2.jar` | `http://aidbox.app/StructureDefinition/aidboxtopicdestination-clickhouse`<br>`http://aidbox.app/StructureDefinition/aidboxtopicdestination-clickhouse-at-least-once` |
 
-Examples below use the ≥ 2604 form. On older Aidbox, swap both the JAR and the `meta.profile` URL. Redeploy the JAR when crossing the 2604 boundary — older JARs register profiles via a legacy path the new validator no longer honors.
+When you upgrade to `AIDBOX_VERSION`, install the matching JAR so Aidbox can load the destination profiles from the module.
 {% endhint %}
 
 ## Overview
@@ -36,7 +37,7 @@ To use the ClickHouse TopicDestination module, you need to install and configure
 For Docker Compose deployments, first download the module JAR file locally:
 
 ```sh
-curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-clickhouse/topic-destination-clickhouse-2507.jar
+curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-clickhouse/topic-destination-clickhouse-CLICKHOUSE_VERSION.jar
 ```
 
 Then update your **docker-compose.yaml** to include the ClickHouse module:
@@ -48,11 +49,11 @@ Then update your **docker-compose.yaml** to include the ClickHouse module:
     - "host.docker.internal:host-gateway"
     volumes:
     # module jar to turn on ClickHouse support
-    - ./topic-destination-clickhouse-2507.jar:/topic-destination-clickhouse-2507.jar
+    - ./topic-destination-clickhouse-CLICKHOUSE_VERSION.jar:/topic-destination-clickhouse-CLICKHOUSE_VERSION.jar
     # ... other volumes ...
     environment:
       BOX_MODULE_LOAD: io.healthsamurai.topic-destination.clickhouse.core
-      BOX_MODULE_JAR: "/topic-destination-clickhouse-2507.jar"
+      BOX_MODULE_JAR: "/topic-destination-clickhouse-CLICKHOUSE_VERSION.jar"
       # Enable FHIR Schema validation (required for ClickHouse module)
       BOX_FHIR_SCHEMA_VALIDATION: true
       # ... other environment variables ...
@@ -80,9 +81,9 @@ spec:
         - |
           apt-get -y update
           apt-get -y install curl
-          curl -L -o /modules/topic-destination-clickhouse-2507.1.jar \
-            https://storage.googleapis.com/aidbox-modules/topic-destination-clickhouse/topic-destination-clickhouse-2507.1.jar
-          chmod 644 /modules/topic-destination-clickhouse-2507.1.jar
+          curl -L -o /modules/topic-destination-clickhouse-CLICKHOUSE_VERSION.jar \
+            https://storage.googleapis.com/aidbox-modules/topic-destination-clickhouse/topic-destination-clickhouse-CLICKHOUSE_VERSION.jar
+          chmod 644 /modules/topic-destination-clickhouse-CLICKHOUSE_VERSION.jar
         volumeMounts:
         - mountPath: /modules
           name: modules-volume
@@ -93,7 +94,7 @@ spec:
         - name: BOX_MODULE_LOAD
           value: "io.healthsamurai.topic-destination.clickhouse.core"
         - name: BOX_MODULE_JAR
-          value: "/modules/topic-destination-clickhouse-2507.1.jar"
+          value: "/modules/topic-destination-clickhouse-CLICKHOUSE_VERSION.jar"
         - name: BOX_FHIR_SCHEMA_VALIDATION
           value: "true"
         # ... other environment variables ...

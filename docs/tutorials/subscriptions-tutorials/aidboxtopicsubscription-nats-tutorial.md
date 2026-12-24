@@ -9,10 +9,11 @@ description: Integrate Aidbox topic-based subscriptions with NATS and NATS JetSt
 
 | Aidbox | Connector JAR | Profile URL |
 | --- | --- | --- |
-| ≥ 2604 | `topic-destination-nats-2604.1.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-natsCoreBestEffortProfile`<br>`http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-natsJetStreamAtLeastOnceProfile` |
+| ≥ `AIDBOX_VERSION` | `topic-destination-nats-NATS_VERSION.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-natsCoreBestEffortProfile`<br>`http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-natsJetStreamAtLeastOnceProfile` |
+| 2604 ≤ v < `AIDBOX_VERSION` | `topic-destination-nats-2604.1.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-natsCoreBestEffortProfile`<br>`http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-natsJetStreamAtLeastOnceProfile` |
 | < 2604 | `topic-destination-nats-2602.1.jar` | `http://aidbox.app/StructureDefinition/aidboxtopicdestination-nats-core-best-effort`<br>`http://aidbox.app/StructureDefinition/aidboxtopicdestination-nats-jetstream-at-least-once` |
 
-Examples below use the ≥ 2604 form. On older Aidbox, swap both the JAR and the `meta.profile` URL. Redeploy the JAR when crossing the 2604 boundary — older JARs register profiles via a legacy path the new validator no longer honors.
+When you upgrade to `AIDBOX_VERSION`, install the matching JAR so Aidbox can load the destination profiles from the module.
 {% endhint %}
 
 ## Objectives
@@ -64,19 +65,19 @@ In Aidbox, create [AidboxTopicDestination](../../modules/topic-based-subscriptio
         - "host.docker.internal:host-gateway"
         volumes:
         # module jar to turn on nats support
-        - ./topic-destination-nats-2602.1.jar:/topic-destination-nats-2602.1.jar
+        - ./topic-destination-nats-NATS_VERSION.jar:/topic-destination-nats-NATS_VERSION.jar
         # creds used in authentication
         - ./jwt-auth/creds:/creds
         # ...
         environment:
           BOX_MODULE_LOAD: io.healthsamurai.topic-destination.nats.core
-          BOX_MODULE_JAR: "/topic-destination-nats-2602.1.jar"
+          BOX_MODULE_JAR: "/topic-destination-nats-NATS_VERSION.jar"
           # ... other envs ...
     ```
 3.  Download **.jar** NATS module file from [our bucket](https://console.cloud.google.com/storage/browser/aidbox-modules?authuser=1\&inv=1\&invt=AbwkFA\&pageState=\(%22StorageObjectListTable%22:\(%22f%22:%22%255B%255D%22\)\)) and place it next to **docker-compose.yaml**.
 
     ```sh
-    curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-nats/topic-destination-nats-2602.1.jar
+    curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-nats/topic-destination-nats-NATS_VERSION.jar
     ```
 4.  Install NATS CLIs: **nats**, **nats-server** and **nsc** using [golang](https://go.dev/doc/install).
 

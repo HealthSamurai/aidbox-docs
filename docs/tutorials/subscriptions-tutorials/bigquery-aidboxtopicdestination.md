@@ -13,10 +13,11 @@ This functionality is available starting from version 2603.
 
 | Aidbox | Connector JAR | Profile URL |
 | --- | --- | --- |
-| ≥ 2604 | `topic-destination-bigquery-2604.0.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-bigQueryAtLeastOnceProfile` |
+| ≥ `AIDBOX_VERSION` | `topic-destination-bigquery-BIGQUERY_VERSION.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-bigQueryAtLeastOnceProfile` |
+| 2604 ≤ v < `AIDBOX_VERSION` | `topic-destination-bigquery-2604.0.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-bigQueryAtLeastOnceProfile` |
 | < 2604 | `topic-destination-bigquery-2603.1.jar` | `http://aidbox.app/StructureDefinition/aidboxtopicdestination-bigquery-at-least-once` |
 
-Examples below use the ≥ 2604 form. On older Aidbox, swap both the JAR and the `meta.profile` URL. Redeploy the JAR when crossing the 2604 boundary — older JARs register profiles via a legacy path the new validator no longer honors.
+When you upgrade to `AIDBOX_VERSION`, install the matching JAR so Aidbox can load the destination profiles from the module.
 {% endhint %}
 
 ## Overview
@@ -46,7 +47,7 @@ The BigQuery Topic Destination module exports FHIR resources from Aidbox to Goog
 1. Download the BigQuery module JAR file and place it next to your **docker-compose.yaml**:
 
    ```sh
-   curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-bigquery/topic-destination-bigquery-2603.1.jar
+   curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-bigquery/topic-destination-bigquery-BIGQUERY_VERSION.jar
    ```
 
 2. Edit your **docker-compose.yaml** and add these lines to the Aidbox service:
@@ -54,7 +55,7 @@ The BigQuery Topic Destination module exports FHIR resources from Aidbox to Goog
    ```yaml
    aidbox:
      volumes:
-       - ./topic-destination-bigquery-2603.1.jar:/topic-destination-bigquery.jar
+       - ./topic-destination-bigquery-BIGQUERY_VERSION.jar:/topic-destination-bigquery.jar
        # ... other volumes ...
      environment:
        BOX_MODULE_LOAD: io.healthsamurai.topic-destination.bigquery.core
@@ -92,7 +93,7 @@ spec:
             - |
               apt-get -y update && apt-get -y install curl
               curl -L -o /modules/topic-destination-bigquery.jar \
-                https://storage.googleapis.com/aidbox-modules/topic-destination-bigquery/topic-destination-bigquery-2603.1.jar
+                https://storage.googleapis.com/aidbox-modules/topic-destination-bigquery/topic-destination-bigquery-BIGQUERY_VERSION.jar
               chmod 644 /modules/topic-destination-bigquery.jar
           volumeMounts:
             - mountPath: /modules
