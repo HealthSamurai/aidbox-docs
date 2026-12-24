@@ -157,12 +157,13 @@ In a [highly available](../../deployment-and-maintenance/deploy-aidbox/run-aidbo
 
 #### AidboxTopicDestination Profile
 
-Set `meta.profile` to an array containing the profile URL for your destination's `kind`. Aidbox includes profiles for built-in destinations such as Kafka and Webhook. For external destinations such as NATS, each box loads the profiles that installed modules register at startup.
+Every `AidboxTopicDestination` requires a `kind` and a matching profile URL in `meta.profile`. Aidbox includes profiles for built-in destinations such as Kafka and Webhook. For external destinations such as NATS, each box loads the profiles that installed modules register at startup.
 
 If you upload a custom profile, give it a unique URL. Keep the built-in or module profile in `meta.profile` alongside your custom profile. Aidbox requires both sets of constraints to pass.
 
 ```json
 {
+  "kind": "webhook-at-least-once",
   "meta": {
     "profile": [
       "http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-webhookAtLeastOnceProfile",
@@ -174,7 +175,7 @@ If you upload a custom profile, give it a unique URL. Keep the built-in or modul
 
 If Aidbox returns `422` with `No known AidboxTopicDestination profile in meta.profile`, check the URL in the [channel tutorial](#currently-supported-channels). For external destinations, check that [`BOX_MODULE_JAR`](../../reference/all-settings.md#module-jar) points to a version that registers that URL and [`BOX_MODULE_LOAD`](../../reference/all-settings.md#module-load) names the module. Restart Aidbox after changing these settings.
 
-If you remove a module and restart Aidbox, its destinations stop delivering events. You can still read or delete them. `PUT` returns `422` if Aidbox can no longer resolve the profile. `$status` returns `500` when the destination has no sender. To resume delivery, restore the module and restart Aidbox.
+If you remove a module and restart Aidbox, its destinations stop delivering events. Aidbox keeps their profiles, and you can still read or delete the destinations. Without a sender for the destination's `kind`, `PUT` returns `422` and `$status` returns `500`. To resume delivery, restore the module and restart Aidbox.
 
 #### **Elements**
 
