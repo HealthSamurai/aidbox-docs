@@ -457,6 +457,9 @@ Find a location's reports, including those generated after the `Location` was de
 GET /fhir/DocumentReference?type=urn:app:aidbox:e-prescriptions%7Cincident-report&identifier=urn:app:aidbox:e-prescriptions:incident-report:location-id%7C<Location id>
 ```
 
+If the `Location` id contains `,`, `$`, `|`, or `\`, put a `\` before each of these characters, and then URL-encode the id.
+Otherwise Aidbox reads the character as search syntax and can return the reports of another location.
+
 ## Monitor the Incident Reports
 
 The module's scheduler generates the reports with the hourly task `generate-incident-reports`, and records each run as an `EPrescriptionSchedulerJob` resource.
