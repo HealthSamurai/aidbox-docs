@@ -15,10 +15,11 @@ This functionality is available starting from Aidbox version **2601**.
 
 | Aidbox | Connector JAR | Profile URL |
 | --- | --- | --- |
-| ≥ 2604 | `topic-destination-aws-eventbridge-2604.0.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-awsEventBridgeBestEffortProfile`<br>`http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-awsEventBridgeAtLeastOnceProfile` |
+| ≥ `AIDBOX_VERSION` | `topic-destination-aws-eventbridge-AWS_EVENTBRIDGE_VERSION.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-awsEventBridgeBestEffortProfile`<br>`http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-awsEventBridgeAtLeastOnceProfile` |
+| 2604 ≤ v < `AIDBOX_VERSION` | `topic-destination-aws-eventbridge-2604.0.jar` | `http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-awsEventBridgeBestEffortProfile`<br>`http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-awsEventBridgeAtLeastOnceProfile` |
 | < 2604 | `topic-destination-aws-eventbridge-2601.1.jar` | `http://aidbox.app/StructureDefinition/aidboxtopicdestination-aws-eventbridge-best-effort`<br>`http://aidbox.app/StructureDefinition/aidboxtopicdestination-aws-eventbridge-at-least-once` |
 
-Examples below use the ≥ 2604 form. On older Aidbox, swap both the JAR and the `meta.profile` URL. Redeploy the JAR when crossing the 2604 boundary — older JARs register profiles via a legacy path the new validator no longer honors.
+When you upgrade to `AIDBOX_VERSION`, install the matching JAR so Aidbox can load the destination profiles from the module.
 {% endhint %}
 
 ## Objectives
@@ -86,7 +87,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - ./topic-destination-aws-eventbridge-2601.1.jar:/topic-destination-aws-eventbridge.jar
+      - ./topic-destination-aws-eventbridge-AWS_EVENTBRIDGE_VERSION.jar:/topic-destination-aws-eventbridge.jar
     environment:
       BOX_MODULE_LOAD: io.healthsamurai.topic-destination.eventbridge.core
       BOX_MODULE_JAR: "/topic-destination-aws-eventbridge.jar"
@@ -98,7 +99,7 @@ services:
 Download **.jar** EventBridge module file from [our bucket](https://console.cloud.google.com/storage/browser/aidbox-modules/topic-destination-aws-eventbridge) and place it next to **docker-compose.yaml**.
 
 ```sh
-curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-aws-eventbridge/topic-destination-aws-eventbridge-2601.1.jar
+curl -O https://storage.googleapis.com/aidbox-modules/topic-destination-aws-eventbridge/topic-destination-aws-eventbridge-AWS_EVENTBRIDGE_VERSION.jar
 ```
 
 ### 4. Start services
