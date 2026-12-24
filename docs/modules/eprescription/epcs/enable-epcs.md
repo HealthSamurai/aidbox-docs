@@ -75,7 +75,7 @@ or:
       - engine: matcho
         matcho:
           request-method: post
-          uri: '#^/(fhir/)?(Provenance|Binary)$'
+          uri: '#^/(fhir/)?(Provenance|Binary|DocumentReference)$'
       - engine: sql
         sql:
           query: SELECT COALESCE({{resource.id}} NOT LIKE 'practitioner-log-%' AND {{resource.id}} NOT LIKE 'incident-report-%', true)
