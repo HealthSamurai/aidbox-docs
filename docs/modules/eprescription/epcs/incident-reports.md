@@ -239,10 +239,10 @@ Names:
 
 * Each `name` is the resource's name when the module generated the report.
   A resource without a name has no `name` field.
-* The `name` of a `User` is the name of the `Practitioner` in its `fhirUser`, otherwise the `User`'s own name, otherwise its login.
+* The `name` of a `User` is the name of the `Practitioner` that its `fhirUser` references as `Practitioner/<id>`, otherwise the `User`'s own name, otherwise its login.
 * The `name` is `unavailable` for:
   * a resource that Aidbox doesn't store, such as a deleted `Patient`
-  * a prescription whose referenced `Medication` Aidbox doesn't store
+  * a prescription whose `Medication` Aidbox doesn't store, or that references it by an absolute URL
 
 ### CSV Response
 
