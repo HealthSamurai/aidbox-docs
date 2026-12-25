@@ -337,7 +337,10 @@ Let only the staff and systems that audit these events read them.
 Your access managers don't need this access, because they review failed logins in the incident reports, which never show the typed text.
 The module reads the events under its own AccessPolicy.
 
-If your users log in on the Aidbox login page, turn the recording on in one of these ways:
+If [`BOX_SECURITY_AUDIT_LOG_ENABLED`](../../../reference/all-settings.md#security.audit-log.enabled) is already `true`, Aidbox records logins with its built-in recorder.
+Keep the setting and don't create a recorder yourself, because Aidbox refuses a second one.
+
+Otherwise, if your users log in on the Aidbox login page, turn the recording on in one of these ways:
 
 * Create an `AidboxTopicDestination` that records only logins, logouts, and token refreshes:
 
