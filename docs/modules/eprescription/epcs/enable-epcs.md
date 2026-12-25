@@ -27,7 +27,7 @@ After this setup, a prescriber can mark a controlled prescription ready to sign 
    * `POST /e-prescription/rx/ready-to-sign`, which marks a prescription ready to sign
    * `POST /e-prescription/rx/new`, `POST /e-prescription/rx/respond-to-renewal`, and `POST /e-prescription/rx/respond-to-change`, which sign prescriptions
    * the EPCS access operations that [Configure Access Policies](access-management/configure-access-policies.md#access-policies) lists
-3. [Record the logins](incident-reports.md#record-logins) of your users, so that the daily incident reports list the failed ones.
+3. [Record the logins](incident-reports.md#record-logins) of your users, so that the daily incident reports list failed logins.
 
 ## Protect the EPCS Records
 
