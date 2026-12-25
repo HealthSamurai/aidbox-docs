@@ -89,8 +89,7 @@ Row `status`:
 * `generated`: the report exists.
   `entryTotal` is the number of its entries, and `timeZone` is the reports timezone it was generated with.
 * `missing`: the location has no stored report of that date.
-  * If the date is after the location's latest report, the module tries every hour to generate the report (see [Monitor the Incident Reports](#monitor-the-incident-reports)).
-  * If the date is before the latest report, it stays missing.
+  The module tries every hour to generate the report (see [Monitor the Incident Reports](#monitor-the-incident-reports)).
 
 <details>
 
@@ -237,10 +236,10 @@ Names:
 
 * Each `name` is the resource's name when the module generated the report.
   A resource without a name has no `name` field.
-* The `name` of a `User` is the name of the `Practitioner` that its `fhirUser` references as `Practitioner/<id>`, otherwise the `User`'s own name, otherwise its login.
+* The `name` of a `User` is the name of the `Practitioner` that its `fhirUser` references, otherwise the `User`'s own name, otherwise its login.
 * The `name` is `unavailable` for:
   * a resource that Aidbox doesn't store, such as a deleted `Patient`
-  * a prescription whose `Medication` Aidbox doesn't store, or that references it by an absolute URL
+  * a prescription whose `Medication` Aidbox doesn't store
 
 ### CSV Response
 
@@ -454,9 +453,6 @@ Find a location's reports, including those generated after the `Location` was de
 ```http
 GET /fhir/DocumentReference?type=urn:app:aidbox:e-prescriptions%7Cincident-report&identifier=urn:app:aidbox:e-prescriptions:incident-report:location-id%7C<Location id>
 ```
-
-If the `Location` id contains `,`, `$`, `|`, or `\`, put a `\` before each of these characters, and then URL-encode the id.
-Otherwise Aidbox reads the character as search syntax and can return the reports of another location.
 
 ## Monitor the Incident Reports
 
