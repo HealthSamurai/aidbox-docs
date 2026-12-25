@@ -14,9 +14,7 @@ In this flow the application receives authorization from the user. Once the user
 
 For applications that are able to securely store a secret it is recommended to supply the secret in the token request due to security considerations. Otherwise, if the application is unable to securely store a secret (i.e. a frontend-only app), we suggest using [PKCE](https://datatracker.ietf.org/doc/html/rfc7636). Both methods are supported by Aidbox.
 
-### Easy way
-
-The easiest way to test the Authorization Code Grant flow is through the [Aidbox Sandbox UI](authorization-code-grant.md#auth-sandbox) (_IAM -> Sandbox -> Authorization Code_).
+The user signs in and grants access in a browser, so test this flow with your own application or with an API client that supports OAuth 2.0 redirects, such as Postman.
 
 ### Configure Client
 

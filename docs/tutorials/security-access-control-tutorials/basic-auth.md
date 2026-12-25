@@ -12,12 +12,6 @@ Accept: text/yaml
 Authorization: Basic {base64(Client.id + ':' + Client.secret)}
 ```
 
-### Easy way
-
-The easiest way to test Basic Auth is to run through the [Aidbox Sandbox UI](basic-auth.md#auth-sandbox) (_Auth -> Sandbox -> Basic Auth_).
-
-<figure><img src="../../../assets/0ad8b714-3ff8-4375-817b-a133aeaccc6a.avif" alt="Sandbox UI for Basic Auth testing"><figcaption><p>Sandbox UI</p></figcaption></figure>
-
 ### Register Client
 
 The first step is to create resource [Client](../../reference/system-resources-reference/core-module-resources.md) with id & secret and add `'basic'` to it's `grant_types` collection:

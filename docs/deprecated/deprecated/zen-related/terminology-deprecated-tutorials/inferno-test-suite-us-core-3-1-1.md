@@ -59,7 +59,7 @@ The link in `input.url` points to an archive containing data samples generated b
 
 ## Obtaining OAuth credentials
 
-To obtain OAuth credentials, please refer to this [video guide](../../../../tutorials/security-access-control-tutorials/client-credentials-grant.md#auth-sandbox). Keep obtained access token for the following steps.
+To obtain OAuth credentials, refer to the [Client Credentials tutorial](../../../../tutorials/security-access-control-tutorials/client-credentials-grant.md). Keep obtained access token for the following steps.
 
 ## (Optional) Forwarding your local Aidbox deployment to the public web
 

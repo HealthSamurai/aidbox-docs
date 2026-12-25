@@ -16,7 +16,7 @@ In this guide we will use the [HAPI FHIR Java client library](https://github.com
 
 1. Create a Client and an Access Policy.
    
-   Navigate to [REST Console](http://localhost:8080/ui/console#/rest) in Aidbox UI and execute the following requests:
+   Navigate to [REST Console](http://localhost:8080/u/rest) in Aidbox UI and execute the following requests:
    
    ```json
    POST /fhir/Client

@@ -143,9 +143,3 @@ Instead of requiring the user to log in again, you can configure token exchange 
 {% content-ref url="../../tutorials/security-access-control-tutorials/token-exchange.md" %}
 [token-exchange.md](../../tutorials/security-access-control-tutorials/token-exchange.md)
 {% endcontent-ref %}
-
-## Auth Sandbox
-
-<figure><img src="../../../assets/sandbox-ro.avif" alt="Aidbox Auth Sandbox interface showing OAuth 2.0 flow testing options"><figcaption></figcaption></figure>
-
-Aidbox provides a sandbox environment for testing OAuth 2.0 flows. You can use the sandbox to test each flow through the Aidbox Sandbox UI (_Auth -> Sandbox -> Basic Auth_).
