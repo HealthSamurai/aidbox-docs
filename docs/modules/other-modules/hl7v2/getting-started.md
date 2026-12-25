@@ -55,7 +55,7 @@ networks:
 Resource definitions will be provided by our team directly.
 {% endhint %}
 
-Create the application using the provided resource definition. To do that, simply insert the resource definition into the App section in Aidbox (`/ui/console#/entities/App`).
+Create the application using the provided resource definition. To do that, simply insert the resource definition into the App section in Aidbox UI (`/u/resource/App`).
 
 **Key Notes:**
 
