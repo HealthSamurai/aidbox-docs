@@ -55,5 +55,3 @@ The Aidbox App exposes the operations under `/e-prescription/access/epcs`:
 * [Location Compliance Status](location-compliance-status.md): check whether a location has an administrator and an approver who are different users.
 
 The operations work whether or not controlled-substance prescribing is enabled, so you can set up access managers and prescribers ahead of time.
-
-The operations refuse a `User`, `Location`, or access-change request id longer than 256 characters with `400`.
