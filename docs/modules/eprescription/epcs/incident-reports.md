@@ -1,5 +1,5 @@
 ---
-description: List and download the daily EPCS incident reports of a location, and record your EHR's own auditable events for them, in the Aidbox ePrescription module.
+description: List and download the daily EPCS incident reports of a location, and record the failed logins and EHR events that the reports list, in Aidbox ePrescription.
 ---
 
 # Incident Reports
@@ -18,6 +18,51 @@ A report lists the `AuditEvent` resources that name its location and are one of:
 
 An event names its location with an entity whose `what.reference` or `what.display` is `Location/<id>`.
 After you delete a `Location`, its reports miss the prescription events that the module records from then on.
+
+A report also lists the [failed logins](#failed-logins) to the accounts of users with EPCS access at its location, although these events name no location.
+
+### Failed Logins
+
+A **failed login** is a login attempt on the Aidbox login page that Aidbox recorded as failed.
+A report lists failed logins only when your Aidbox [records logins](#record-logins).
+The report doesn't say whether the recording is on.
+
+The report of a location lists every failed login to the account of a `User` who held any [EPCS access permission](access-management/README.md) there at some time during the report's day.
+
+<details>
+
+<summary>Entry of a failed login</summary>
+
+```json
+{
+  "auditEventId": "01a2a7ee-b8f9-7d0c-9a51-3c5f0f2b6e11",
+  "recorded": "2027-01-05T13:02:49.721Z",
+  "event": {
+    "system": "http://dicom.nema.org/resources/ontology/DCM",
+    "code": "110114",
+    "display": "User Authentication"
+  },
+  "outcome": "failure",
+  "initiator": { "resourceType": "User", "id": "dr-smith", "name": "Smith John" },
+  "location": { "id": "loc-11223", "name": "Springfield Clinic" }
+}
+```
+
+</details>
+
+The `initiator` is the `User` whose account someone tried to log in to.
+The person who tried can be somebody else.
+
+If a `User` has [Aidbox two-factor login](../../../access-control/authentication/two-factor-authentication.md), Aidbox records a failed login each time someone enters the correct password, because the login still waits for the code.
+Aidbox doesn't record a wrong code.
+
+A failed login is in no report when either of these is true:
+
+* its login name matches no `User`
+* the `User` held no EPCS access permission during the day
+
+Aidbox still stores the `AuditEvent` of such a failed login.
+If it counts as an auditable event, cover it in your own daily audit review and incident reporting.
 
 ## Report Dates
 
@@ -219,7 +264,8 @@ Entry fields, each present only when the event has it:
   * the description of the Surescripts error that a failed transmission or callback records
   * the code of that Surescripts error, such as `900`
 * `initiator`: the agent with `requestor: true`, one of:
-  * a `User` or a `Practitioner`: `resourceType`, `id`, and `name`
+  * a `User` or a `Practitioner`: `resourceType`, `id`, and `name`.
+    On a [failed login](#failed-logins), it is the `User` whose account someone tried to log in to.
   * the module's scheduler: `name` is `scheduler`
   * any other agent: its `who.reference` as `reference`, its `who.display` as `name`, or both
 * `location`: the report's location.
@@ -277,15 +323,96 @@ The CSV has:
 The `Initiator ID` cell of an agent that is neither a `User` nor a `Practitioner` holds its `who.reference`.
 The module puts a `'` before the text of a cell that a spreadsheet would run as a formula.
 
+## Record Logins
+
+Aidbox 2609 or newer can record logins as `AuditEvent` resources.
+The recording is off by default, except in Multibox.
+
+If you upgrade from a version before 2609 and Aidbox sends its audit events to an external repository (`BOX_SECURITY_AUDIT_LOG_REPOSITORY_URL`), [migrate the forwarding](../../../tutorials/security-access-control-tutorials/how-to-subscribe-to-audit-events.md#migrate-from-the-security-audit-log-settings).
+Aidbox ignores this setting since 2609, so the repository gets no new events until you do.
+
+Before you turn the recording on, check which users and clients your AccessPolicies let read `AuditEvent` resources.
+The event of a failed login can hold the text typed as the login name, and people sometimes type their password there by mistake.
+Let only the staff and systems that audit these events read them.
+Your access managers don't need this access, because they review failed logins in the incident reports, which never show the typed text.
+The module reads the events under its own AccessPolicy.
+
+If [`BOX_SECURITY_AUDIT_LOG_ENABLED`](../../../reference/all-settings.md#security.audit-log.enabled) is already `true`, Aidbox records logins with its built-in recorder.
+Keep the setting and don't create a recorder yourself, because Aidbox refuses a second one.
+
+Otherwise, if your users log in on the Aidbox login page, turn the recording on in one of these ways:
+
+* Create an `AidboxTopicDestination` that records only logins, logouts, and token refreshes:
+
+  ```http
+  PUT /fhir/AidboxTopicDestination/login-events-recorder
+  Content-Type: application/json
+
+  {
+    "resourceType": "AidboxTopicDestination",
+    "id": "login-events-recorder",
+    "meta": {
+      "profile": [
+        "http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-auditEventsRecorderProfile"
+      ]
+    },
+    "kind": "audit-events-recorder",
+    "topic": "http://health-samurai.io/fhir/core/StructureDefinition/AuditEventsR4BALP",
+    "filterBy": [
+      {
+        "filterParameter": "type",
+        "comparator": "eq",
+        "value": "110114"
+      }
+    ]
+  }
+  ```
+
+* Set [`BOX_SECURITY_AUDIT_LOG_ENABLED`](../../../reference/all-settings.md#security.audit-log.enabled) to `true` and restart Aidbox.
+  Aidbox then stores every audit event it produces, and most API calls produce one.
+
+Aidbox runs one recorder at a time.
+If you already have [a recorder](../../../tutorials/security-access-control-tutorials/how-to-subscribe-to-audit-events.md#create-a-recorder-destination), don't add a second one:
+
+* Keep your recorder as it is when it has no `filterBy`, or when each of its filters lets logins through.
+  A login has the `type` `110114`, the `subtype` `110122`, and the `action` `E`.
+* Otherwise, delete your recorder and create it again with a new `filterBy`, because Aidbox refuses a change of `filterBy` in an existing one.
+  Aidbox stores no audit events between the two requests.
+  To keep what you recorded before, copy your filters and change only those that leave logins out:
+  * `type`, `subtype`, or `action` with the comparator `eq`: add the value of a login, such as `rest,110114` instead of `rest`.
+    The `action` `E` also adds searches and other operations, unless another filter leaves them out.
+  * `type`, `subtype`, or `action` with the comparator `ne`: remove the value of a login.
+  * `agent` with the comparator `eq`: remove the filter. A failed login comes from an unauthenticated request, which this filter doesn't match.
+    The recorder then stores the events of every client and user that your other filters let through.
+    If `agent` was your only filter, the recorder stores every audit event, and most API calls produce one.
+
+Keep the recorded logins for at least two years, like the audit events of the module, and [protect them](enable-epcs.md#protect-the-epcs-records) from changes and deletion.
+
+### Logins That Aidbox Does Not Record
+
+Aidbox records no login, successful or failed, when:
+
+* an application sends the login name and the password itself (the OAuth [password grant](../../../access-control/authentication/oauth-2-0.md#resource-owner-credentials-grant))
+* the user logs in through an external identity provider
+
+To get refused logins of these two kinds into the reports:
+
+* If your application has its own login form, let your users enter their password on the Aidbox login page instead, with the OAuth [authorization code grant](../../../access-control/authentication/oauth-2-0.md#authorization-code-grant).
+  Set your logo and styles for that page in `theme` of the [AuthConfig](../../../reference/system-resources-reference/core-module-resources.md#authconfig).
+* Otherwise, let the backend of your EHR [record each refused sign-in](#record-your-own-events).
+  * An application without a backend can't record one, because it has no access token after a refused login.
+  * With an external identity provider, your backend first has to receive the failures from that provider.
+
 ## Record Your Own Events
 
 The module doesn't see some auditable events, such as:
 
-* a refused sign-in to your EHR
+* a refused sign-in to your EHR that [Aidbox doesn't record](#logins-that-aidbox-does-not-record)
 * an attempt to change or delete a controlled prescription that your AccessPolicies refuse
 * a change of an EPCS access permission (`EPrescriptionAccessPermission`) made directly in Aidbox
 
 Save each of these events to Aidbox as an `AuditEvent` with the **incident report marker**, and the report of its location lists it.
+Don't save a refused login that Aidbox already records, or the report lists it twice.
 
 A refused sign-in:
 
