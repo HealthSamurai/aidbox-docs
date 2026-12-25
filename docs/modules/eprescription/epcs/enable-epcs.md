@@ -49,7 +49,7 @@ Check every policy that applies to your users and clients.
 Your EHR can create its own `Provenance`, `Binary`, and `DocumentReference` records with `POST` without touching the module's records.
 To let it update or delete its own records, keep the grant away from the module's records:
 
-* `DocumentReference`: the id of every module record starts with `practitioner-log-` or `incident-report-`.
+* `DocumentReference`: the id of every module record starts with `erx-`.
   Grant writes only for other ids, as in the example below.
 * `Provenance` and `Binary`: the module's records carry no marker that a policy can match.
   Any grant that lets your EHR update or delete its records of these types also lets it change the module's records.
@@ -81,7 +81,7 @@ or:
             resource/type: DocumentReference
       - engine: sql
         sql:
-          query: SELECT COALESCE({{params.resource/id}} NOT LIKE 'practitioner-log-%' AND {{params.resource/id}} NOT LIKE 'incident-report-%', false)
+          query: SELECT COALESCE({{params.resource/id}} NOT LIKE 'erx-%', false)
 ```
 
 </details>

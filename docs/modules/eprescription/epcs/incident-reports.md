@@ -397,7 +397,7 @@ It never changes or deletes a stored report.
 ```json
 {
   "resourceType": "DocumentReference",
-  "id": "incident-report-7a7c7a70-e1ff-3b9b-b920-0d55fcba7b82",
+  "id": "erx-incident-report-7a7c7a70-e1ff-3b9b-b920-0d55fcba7b82",
   "status": "current",
   "docStatus": "final",
   "type": {
@@ -419,7 +419,7 @@ It never changes or deletes a stored report.
     {
       "attachment": {
         "contentType": "application/json",
-        "url": "Binary/incident-report-payload-7a7c7a70-e1ff-3b9b-b920-0d55fcba7b82"
+        "url": "Binary/erx-incident-report-7a7c7a70-e1ff-3b9b-b920-0d55fcba7b82"
       }
     }
   ]

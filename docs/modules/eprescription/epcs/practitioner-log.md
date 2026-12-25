@@ -141,7 +141,7 @@ The attachment points to the `Binary` that holds the log JSON.
 ```json
 {
   "resourceType": "DocumentReference",
-  "id": "practitioner-log-1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+  "id": "erx-practitioner-log-1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
   "status": "current",
   "docStatus": "final",
   "type": {
@@ -172,7 +172,7 @@ The attachment points to the `Binary` that holds the log JSON.
     {
       "attachment": {
         "contentType": "application/json",
-        "url": "Binary/practitioner-log-payload-6f1c2a9e-3d4b-4e8f-9a1b-2c3d4e5f6a7b"
+        "url": "Binary/erx-practitioner-log-1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed"
       }
     }
   ]
