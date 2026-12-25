@@ -176,6 +176,7 @@ Without `format`, or with `format=json`, `200 OK` returns the report JSON.
       "outcomeDesc": "EPCS access-change request was approved by an EPCS approver",
       "initiator": { "resourceType": "User", "id": "approver-jones", "name": "Jones Maria" },
       "location": { "id": "loc-11223", "name": "Springfield Clinic" },
+      "practitioner": { "id": "pr-12345", "name": "Smith John" },
       "accessChange": {
         "permissionCode": "epcs-prescribing",
         "action": "grant",
@@ -227,6 +228,7 @@ Entry fields, each present only when the event has it:
 * `location`: the report's location.
 * `prescription`, `patient`, `practitioner`: the `MedicationRequest`, `Patient`, and `Practitioner` that the event references in `entity[]` as `<resource type>/<id>`.
   The `name` of a prescription is its medication's name.
+  On an EPCS access event, `practitioner` is instead the `Practitioner` with the [role](audit-events.md#epcs-access-events) `target`, whose access changes.
 * `accessChange`, on an EPCS access event:
   * `permissionCode` and `action` (`grant` or `revoke`)
   * `targetUser`, `requester`, and `approver`: the event's agents with these [roles](audit-events.md#epcs-access-events).
@@ -261,10 +263,10 @@ Time zone,America/New_York
 Generated at,2027-01-06T05:15:03.412Z
 Total entries,3
 
-AuditEvent ID,Recorded,Event code,Event system,Event display,Outcome,Outcome description,Failure reason,Initiator ID,Initiator name,Location ID,Location name,Prescription ID,Prescription name,Patient ID,Patient name,Practitioner ID,Practitioner name,Permission,Grant or revoke,Access-change request ID,Access-change request name,Target user ID,Target user name,Requester ID,Requester name,Approver ID,Approver name,Skip reason
-8d3a8544-a15d-481b-8ddb-f58a725c0ead,2027-01-05T06:00:12.104Z,110113,http://dicom.nema.org/resources/ontology/DCM,Security Alert,failure,The nightly audit trail backup failed,,,Backup service,loc-11223,Springfield Clinic,,,,,,,,,,,,,,,,,
-0445e30b-2f9f-44f7-bf51-666812009951,2027-01-05T15:05:44.021Z,epcs-access-change-request-approval,urn:app:aidbox:e-prescriptions,EPCS access-change request was approved by an EPCS approver,success,EPCS access-change request was approved by an EPCS approver,,approver-jones,Jones Maria,loc-11223,Springfield Clinic,,,,,,,epcs-prescribing,grant,acr-33445,,dr-smith,Smith John,admin-lee,admin-lee,pr-67890,Jones Maria,
-47464ca3-ba8b-4d42-ac44-8af76a937759,2027-01-05T19:32:07.512Z,epcs-sign,urn:app:aidbox:e-prescriptions,EPCS signing failed,failure,EPCS signing failed: Controlled substance fillable prescription requires a valid EPCS ready-to-sign proof before transmission,epcs-ready-to-sign-required,dr-smith,Smith John,loc-11223,Springfield Clinic,mr-67890,Adderall 10 MG Oral Tablet,pt-24680,Carter Alice,pr-12345,Smith John,,,,,,,,,,,
+AuditEvent ID,Recorded,Event code,Event system,Event display,Outcome,Outcome description,Failure reason,Initiator ID,Initiator name,Location ID,Location name,Prescription ID,Prescription name,Patient ID,Patient name,Practitioner ID,Practitioner name,Permission,Grant or revoke,Access-change request ID,Target user ID,Target user name,Requester ID,Requester name,Approver ID,Approver name,Skip reason
+8d3a8544-a15d-481b-8ddb-f58a725c0ead,2027-01-05T06:00:12.104Z,110113,http://dicom.nema.org/resources/ontology/DCM,Security Alert,failure,The nightly audit trail backup failed,,,Backup service,loc-11223,Springfield Clinic,,,,,,,,,,,,,,,,
+0445e30b-2f9f-44f7-bf51-666812009951,2027-01-05T15:05:44.021Z,epcs-access-change-request-approval,urn:app:aidbox:e-prescriptions,EPCS access-change request was approved by an EPCS approver,success,EPCS access-change request was approved by an EPCS approver,,approver-jones,Jones Maria,loc-11223,Springfield Clinic,,,,,pr-12345,Smith John,epcs-prescribing,grant,acr-33445,dr-smith,Smith John,admin-lee,admin-lee,pr-67890,Jones Maria,
+47464ca3-ba8b-4d42-ac44-8af76a937759,2027-01-05T19:32:07.512Z,epcs-sign,urn:app:aidbox:e-prescriptions,EPCS signing failed,failure,EPCS signing failed: Controlled substance fillable prescription requires a valid EPCS ready-to-sign proof before transmission,epcs-ready-to-sign-required,dr-smith,Smith John,loc-11223,Springfield Clinic,mr-67890,Adderall 10 MG Oral Tablet,pt-24680,Carter Alice,pr-12345,Smith John,,,,,,,,,,
 ```
 
 </details>
@@ -277,12 +279,7 @@ The CSV has:
 4. one row per entry, in the order of the JSON entries
 
 The `Initiator ID` cell of an agent that is neither a `User` nor a `Practitioner` holds its `who.reference`.
-The `Access-change request name` column is always empty.
-
-To keep a spreadsheet from running a cell as a formula, the module adds a leading `'` to a cell whose text starts with:
-
-* `=`, `+`, `-`, or `@`, or their full-width forms
-* a tab, a carriage return, or a line feed
+The module puts a `'` before the text of a cell that a spreadsheet would run as a formula.
 
 ## Record Your Own Events
 
