@@ -359,7 +359,17 @@ If your users log in on the Aidbox login page, turn it on in one of these ways:
   Aidbox then stores every audit event it produces, and most API calls produce one.
 
 Aidbox runs one recorder at a time.
-If you already have [a recorder](../../../tutorials/security-access-control-tutorials/how-to-subscribe-to-audit-events.md#create-a-recorder-destination), keep it, and make sure that its `filterBy`, if it has one, lets the type `110114` through.
+If you already have [a recorder](../../../tutorials/security-access-control-tutorials/how-to-subscribe-to-audit-events.md#create-a-recorder-destination), don't add a second one:
+
+* Keep your recorder as it is when it has no `filterBy`, or when each of its filters lets logins through.
+  A login has the `type` `110114`, the `subtype` `110122`, and the `action` `E`.
+* Otherwise, delete your recorder and create it again with a new `filterBy`, because Aidbox refuses a change of `filterBy` in an existing one.
+  Aidbox stores no audit events between the two requests.
+  To keep what you recorded before, copy your filters and change only those that leave logins out:
+  * `type`, `subtype`, or `action` with the comparator `eq`: add the value of a login, such as `rest,110114` instead of `rest`.
+    The `action` `E` also adds searches and other operations, unless another filter leaves them out.
+  * `type`, `subtype`, or `action` with the comparator `ne`: remove the value of a login.
+  * `agent` with the comparator `eq`: remove the filter. A failed login comes from an unauthenticated request, which this filter doesn't match.
 
 Keep the recorded logins for at least two years, like the audit events of the module, and [protect them](enable-epcs.md#protect-the-epcs-records) from changes and deletion.
 
