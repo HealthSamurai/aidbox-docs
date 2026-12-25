@@ -327,7 +327,17 @@ The module puts a `'` before the text of a cell that a spreadsheet would run as 
 
 Aidbox 2609 or newer can record logins as `AuditEvent` resources.
 The recording is off by default, except in Multibox.
-If your users log in on the Aidbox login page, turn it on in one of these ways:
+
+If you upgrade from a version before 2609 and Aidbox sends its audit events to an external repository (`BOX_SECURITY_AUDIT_LOG_REPOSITORY_URL`), [migrate the forwarding](../../../tutorials/security-access-control-tutorials/how-to-subscribe-to-audit-events.md#migrate-from-the-security-audit-log-settings).
+Aidbox ignores this setting since 2609, so the repository gets no new events until you do.
+
+Before you turn the recording on, check which users and clients your AccessPolicies let read `AuditEvent` resources.
+The event of a failed login can hold the text typed as the login name, and people sometimes type their password there by mistake.
+Let only the staff and systems that audit these events read them.
+Your access managers don't need this access, because they review failed logins in the incident reports, which never show the typed text.
+The module reads the events under its own AccessPolicy.
+
+If your users log in on the Aidbox login page, turn the recording on in one of these ways:
 
 * Create an `AidboxTopicDestination` that records only logins, logouts, and token refreshes:
 
@@ -370,6 +380,8 @@ If you already have [a recorder](../../../tutorials/security-access-control-tuto
     The `action` `E` also adds searches and other operations, unless another filter leaves them out.
   * `type`, `subtype`, or `action` with the comparator `ne`: remove the value of a login.
   * `agent` with the comparator `eq`: remove the filter. A failed login comes from an unauthenticated request, which this filter doesn't match.
+    The recorder then stores the events of every client and user that your other filters let through.
+    If `agent` was your only filter, the recorder stores every audit event, and most API calls produce one.
 
 Keep the recorded logins for at least two years, like the audit events of the module, and [protect them](enable-epcs.md#protect-the-epcs-records) from changes and deletion.
 
