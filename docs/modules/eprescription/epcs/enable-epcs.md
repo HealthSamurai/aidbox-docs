@@ -27,6 +27,7 @@ After this setup, a prescriber can mark a controlled prescription ready to sign 
    * `POST /e-prescription/rx/ready-to-sign`, which marks a prescription ready to sign
    * `POST /e-prescription/rx/new`, `POST /e-prescription/rx/respond-to-renewal`, and `POST /e-prescription/rx/respond-to-change`, which sign prescriptions
    * the EPCS access operations that [Configure Access Policies](access-management/configure-access-policies.md#access-policies) lists
+3. [Record the logins](incident-reports.md#record-logins) of your users, so that the daily incident reports list the failed ones.
 
 ## Protect the EPCS Records
 
@@ -35,7 +36,7 @@ The module stores the evidence for controlled prescriptions as Aidbox resources:
 * `Provenance`: signing records, ready-to-sign proofs, and Surescripts message history
 * `Binary`: ready-to-sign proof payloads, archived Surescripts messages, and the payloads of [practitioner logs](practitioner-log.md#archives) and [incident reports](incident-reports.md#stored-reports)
 * `DocumentReference`: practitioner log archives and incident reports
-* `AuditEvent`: the EPCS audit trail
+* `AuditEvent`: the EPCS audit trail and, once you [record logins](incident-reports.md#record-logins), the login events of Aidbox
 
 To support compliance with DEA requirements, we recommend configuring your Aidbox access policies to prevent users and clients from changing or deleting these evidence resources.
 
