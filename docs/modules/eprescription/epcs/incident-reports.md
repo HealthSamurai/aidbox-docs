@@ -28,9 +28,7 @@ The report of a day lists the events whose `recorded` time is in that day.
 The module generates the report within about an hour after the day ends.
 After you change `REPORTS_TIMEZONE`, the first report starts where the previous report ended and ends at midnight in the new time zone, so it covers more or fewer than 24 hours.
 
-A location's first report is for the day of its first EPCS access permission.
-If the module could not generate that report within the next day, for example because an earlier version without incident reports was running, the first report is for the last day that has ended.
-The module never generates reports for the days before the first report.
+A location's first report is for the last day that has ended, if the location already had an EPCS access permission on that day.
 
 ## Access Policy
 
@@ -226,9 +224,8 @@ Entry fields, each present only when the event has it:
   * the module's scheduler: `name` is `scheduler`
   * any other agent: its `who.reference` as `reference`, its `who.display` as `name`, or both
 * `location`: the report's location.
-* `prescription`, `patient`, `practitioner`: the `MedicationRequest`, `Patient`, and `Practitioner` that the event references in `entity[]` as `<resource type>/<id>`.
+* `prescription`, `patient`, `practitioner`: the `MedicationRequest`, `Patient`, and `Practitioner` that the event references in `entity[]` as `<resource type>/<id>`, or the `Practitioner` whose EPCS access changes.
   The `name` of a prescription is its medication's name.
-  On an EPCS access event, `practitioner` is instead the `Practitioner` with the [role](audit-events.md#epcs-access-events) `target`, whose access changes.
 * `accessChange`, on an EPCS access event:
   * `permissionCode` and `action` (`grant` or `revoke`)
   * `targetUser`, `requester`, and `approver`: the event's agents with these [roles](audit-events.md#epcs-access-events).
