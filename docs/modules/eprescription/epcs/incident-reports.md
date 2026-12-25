@@ -28,10 +28,9 @@ The report of a day lists the events whose `recorded` time is in that day.
 The module generates the report within about an hour after the day ends.
 After you change `REPORTS_TIMEZONE`, the first report starts where the previous report ended and ends at midnight in the new time zone, so it covers more or fewer than 24 hours.
 
-A location's first report is for the later of these days:
-
-* the day of the earliest grant among the location's current EPCS access permissions
-* the day the module first ran the [report task](#monitor-the-incident-reports)
+A location's first report is for the day of its first EPCS access permission.
+If the module could not generate that report within the next day, for example because an earlier version without incident reports was running, the first report is for the last day that has ended.
+The module never generates reports for the days before the first report.
 
 ## Access Policy
 
