@@ -83,6 +83,25 @@ client:
   resourceType: Client
   # ...
 
+# User resource that a SMART App Launch session acts for (if any)
+on-behalf:
+  id: 2d7a4c1e-0b3f-4f7e-9c55-6a1e2b8d9f40
+  resourceType: User
+  # ...
+
+# Session of a token that Aidbox issued (if any), without client, user and on-behalf
+session:
+  id: 8f2b6c3a-5d1e-4a9b-b7c0-3e4f5a6b7c8d
+  resourceType: Session
+  scope: [system/Patient.read, system/Observation.read]
+  # ...
+
+# Answer of the introspection endpoint for an opaque token (if any)
+token: {active: true, sub: xxxxxxx, client_id: xxxxxxx, scope: system/*.read}
+
+# Operation of the matched route
+operation: {id: fhir-read, resourceType: Operation}
+
 # Request headers
 headers: {x-original-uri: '/fhir/Patient?name=John' ...}
 ```
