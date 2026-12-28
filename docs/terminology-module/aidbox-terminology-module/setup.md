@@ -34,7 +34,7 @@ For Hybrid Mode, configure the external terminology server URL:
 </code></pre>
 
 {% hint style="warning" %}
-After enabling hybrid mode, you must reinstall the core FHIR package (e.g. `hl7.fhir.r4.core`) via the Aidbox UI at `/ui/console#/ig`. This ensures all necessary resources and dependencies are present for the hybrid engine to function correctly.
+After enabling hybrid mode, you must reinstall the core FHIR package (e.g. `hl7.fhir.r4.core`) via the Aidbox UI at `/u/ig`. This ensures all necessary resources and dependencies are present for the hybrid engine to function correctly.
 {% endhint %}
 
 ## Implementation Guide Loading
@@ -89,7 +89,7 @@ BOX_FHIR_TERMINOLOGY_SERVICE_BASE_URL: https://tx.health-samurai.io/fhir
 
 After configuration, verify your terminology setup by testing basic operations:
 
-1. **Check loaded packages** via the Aidbox UI at `/ui/packages`
+1. **Check loaded packages** via the Aidbox UI at `/u/ig`
 2. **Test expansion** with a simple ValueSet: `GET /fhir/ValueSet/$expand?url=http://hl7.org/fhir/ValueSet/administrative-gender`
 3. **Test validation** with a coded value: `POST /fhir/ValueSet/$validate-code`
 
@@ -139,7 +139,7 @@ You may receive a `422` status code with an error response:
 
 Reinstall FHIR packages that contain terminology resources through the FHIR Artifact Registry (FAR):
 
-1. Navigate to the FAR in your Aidbox UI at `/ui/console#/ig`
+1. Navigate to the FAR in your Aidbox UI at `/u/ig`
 2. First, try reinstalling terminology-related packages such as:
    * `hl7.fhir.r4.core`
    * `hl7.terminology.r4` (if installed)

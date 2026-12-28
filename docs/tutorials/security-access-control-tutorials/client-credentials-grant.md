@@ -12,12 +12,6 @@ The Client Credentials grant is used when applications request an access token t
 
 Aidbox OAuth module supports Client Credentials Grant flow in different formats. The first one is in strict adherence to [specification](https://tools.ietf.org/html/rfc6749#section-4.4.2) for better compatibility. The second one uses JSON request as a more modern and simple way. Read the official [OAuth 2.0 specification](https://tools.ietf.org/html/rfc6749#section-4.4) for more details.
 
-### Easy way
-
-The easiest way to test Client Credentials Grant flow is to run through the [Aidbox Sandbox UI](client-credentials-grant.md#auth-sandbox) (_Auth -> Sandbox -> Client Credentials_).
-
-<figure><img src="../../../assets/016836ab-2b47-4ff1-bd81-5fd5f8896f6d.avif" alt="Sandbox UI for Client Credentials Grant testing"><figcaption><p>Sandbox UI</p></figcaption></figure>
-
 ### Configure Client
 
 To start using this flow, you have to create and configure a Client. The only required parameter is `secret` and you also have to enable this flow for the client by `grant_types: ['client_credentials']`

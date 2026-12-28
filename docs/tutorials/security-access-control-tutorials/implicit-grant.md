@@ -12,9 +12,7 @@ It is better to switch to [Authorization Code Grant with PKCE](authorization-cod
 
 Implicit Grant flow is an alternative for Authorization Code flow. This flow just receives `access_token` in query string fragment instead of obtaining secure`code`. It's indented for client-side apps use in order to access an API, typically as Web SPA applications. For more detailed information, read [OAuth 2.0 specification](https://tools.ietf.org/html/rfc6749#section-4.2).
 
-### Easy way
-
-The easiest way to test Implicit Grant flow is to run through the [Aidbox Sandbox UI](#auth-sandbox) (_Auth -> Sandbox ->_ Implicit).
+The user signs in and grants access in a browser, so test this flow with your own application or with an API client that supports OAuth 2.0 redirects, such as Postman.
 
 ### Authorization Endpoint
 

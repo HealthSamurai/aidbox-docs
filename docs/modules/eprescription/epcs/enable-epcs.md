@@ -13,7 +13,7 @@ After this setup, a prescriber can mark a controlled prescription ready to sign 
    With the default `disabled`, the module refuses controlled prescriptions.
 2. Set `EPCS_PROOF_SECRET` to a random 64-character string (for example, the output of `openssl rand -hex 32`).
    The module uses it to detect a change to a controlled prescription between marking it ready to sign and signing it. Changing the secret invalidates existing ready-to-sign proofs.
-3. Open `App/ePrescription-app` in the Aidbox console (`/ui/console#/entities/App`) and check `endpoint.secret`.
+3. Open `App/ePrescription-app` in the Aidbox UI (`/u/resource/App`) and check `endpoint.secret`.
    If it is empty or still `PUT_ENDPOINT_SECRET_HERE`, set it to a separate random 64-character string (for example, the output of `openssl rand -hex 32`) and save the App.
 4. Copy the current value of `endpoint.secret` and set `AIDBOX_RPC_CREDENTIALS` to the Base64 encoding of `ePrescription-app:<endpoint.secret>`, substituting the copied value for `<endpoint.secret>`.
    The module uses this credential to authenticate every call from Aidbox.

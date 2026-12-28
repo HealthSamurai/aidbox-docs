@@ -47,7 +47,7 @@ It will generate static FHIR Client and the set of types for your FHIR package. 
    }
    ```
 
-3. Navigate to [Aidbox REST console](http://localhost:8080/ui/console/#rest) and create a client by executing the following request:
+3. Navigate to [Aidbox REST console](http://localhost:8080/u/rest) and create a client by executing the following request:
 
    ```http
    POST /fhir/Client
@@ -61,7 +61,7 @@ It will generate static FHIR Client and the set of types for your FHIR package. 
    }
    ```
 
-4. Create an access policy by executing the following request in the [Aidbox REST console](http://localhost:8080/ui/console/#rest):
+4. Create an access policy by executing the following request in the [Aidbox REST console](http://localhost:8080/u/rest):
 
    ```http
    POST /fhir/AccessPolicy

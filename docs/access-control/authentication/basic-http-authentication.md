@@ -18,12 +18,6 @@ The Client resource must include `"basic"` in its `grant_types` array for Basic 
 
 Basic Auth does not natively provide features such as session invalidation, and the credentials stay constant unless changed. As a result, it is typically used for internal services or quick proofs of concept where heightened security and user management systems are not critical concerns.
 
-## Basic Auth in Aidbox Sandbox
-
-<figure><img src="../../../assets/342f46c8-fda4-4ab6-820c-7a02e1eabbd9.avif" alt="Aidbox Sandbox UI showing Basic Auth testing interface"><figcaption></figcaption></figure>
-
-The easiest way to test Basic Auth is to run through the Aidbox Sandbox UI (_Auth -> Sandbox -> Basic Auth_).
-
 See tutorial:
 
 {% content-ref url="../../tutorials/security-access-control-tutorials/basic-auth.md" %}

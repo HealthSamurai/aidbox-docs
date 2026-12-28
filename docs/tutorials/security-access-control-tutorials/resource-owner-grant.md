@@ -8,12 +8,6 @@ The Password grant type is used by first-party clients to exchange a user's cred
 
 ![Basic scheme](<../../../assets/resource-owner-grant (1).svg>)
 
-### Easy way
-
-The easiest way to test Resource Owner Grant flow is to run through the [Aidbox Sandbox UI](resource-owner-grant.md#auth-sandbox) (_Auth -> Sandbox ->_ Resource Owner).
-
-<figure><img src="../../../assets/6e34ac69-c4ae-48a7-a8f4-dc5bdb7f804c.avif" alt="Sandbox UI for Resource Owner Grant testing"><figcaption><p>Sandbox UI</p></figcaption></figure>
-
 ### Configure Client
 
 The first step is to configure Client for Resource Owner Grant with secret and password grant type:

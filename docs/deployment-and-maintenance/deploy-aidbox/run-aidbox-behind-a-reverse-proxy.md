@@ -69,7 +69,7 @@ server {
 
 Aidbox takes the path of `X-Original-URI`, removes the route it received, and uses the rest as the prefix. For `X-Original-URI: https://example.com/aidbox/auth/login` on a request to `/auth/login`, the prefix is `/aidbox`. Aidbox adds it to:
 
-* asset and API URLs of the Aidbox UI and the legacy UI (`/ui/console`);
+* asset and API URLs of the Aidbox UI;
 * links and form actions on the login, sign-up, and account pages;
 * the `Location` header of redirects;
 * links in search bundles and the `Location` header of created resources.

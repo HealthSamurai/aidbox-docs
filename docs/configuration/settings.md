@@ -113,7 +113,7 @@ Restart Aidbox to apply the changes.
 
 ### Product-specific settings
 
-In some cases there're specific settings defined in products: Smartbox, Multibox, etc. These settings will have `<product>.<setting>` name format.
+In some cases there're specific settings defined in products, such as Multibox. These settings will have `<product>.<setting>` name format.
 
 ### Settings reference documentation
 
