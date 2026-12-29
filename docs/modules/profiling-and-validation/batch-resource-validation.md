@@ -229,7 +229,7 @@ The `fullUrl` is **version-specific** (`/_history/<version>`), so a vread resolv
 DELETE /fhir/$batch-validate/<task-id>
 ```
 
-Responds `202 Accepted`. Cancellation removes the run's **pending** tasks and marks it **cancelled** (a later poll reports `cancelled`). Aidbox does not interrupt a task already running, and keeps partial results.
+Responds `202 Accepted`. Cancellation removes the run's **pending** tasks and marks it **cancelled** (a later poll reports `cancelled`). Aidbox does not interrupt a task already running, and keeps partial results. A repeated cancel of the run also responds `202`. An unknown task returns `404`.
 
 ## Organization-scoped runs
 

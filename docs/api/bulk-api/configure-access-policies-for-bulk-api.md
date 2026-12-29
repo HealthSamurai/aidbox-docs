@@ -45,3 +45,48 @@ entry:
     link:
     - reference: Client/bulk-client
 ```
+
+## Restrict export status to the client that started it
+
+Aidbox lets every client that a policy allows on `$export-status` read and cancel any export. Each task of an export records who started it in [`task_data.requester`](../async-operations.md#who-started-an-operation), and this policy allows `GET` and `DELETE /fhir/$export-status/<id>` only to the client that started the export:
+
+```yaml
+PUT /fhir/AccessPolicy/export-status-owner
+Content-Type: text/yaml
+
+resourceType: AccessPolicy
+id: export-status-owner
+engine: sql
+sql:
+  query: |
+    SELECT {{uri}} LIKE '/fhir/$export-status/%'
+       AND EXISTS (
+         SELECT 1 FROM db_scheduler.scheduled_tasks
+          WHERE task_data->>'operation-id' = {{params.bulk-export-id}}
+            AND task_data#>>'{requester,client,id}' = {{client.id}}
+         UNION ALL
+         SELECT 1 FROM db_scheduler.scheduled_tasks_history
+          WHERE task_data->>'operation-id' = {{params.bulk-export-id}}
+            AND task_data#>>'{requester,client,id}' = {{client.id}})
+link:
+- reference: Client/bulk-client
+```
+
+After the owner cancels the export, polling it returns `404` to the owner and `403` to other clients. Keep the `uri` check: Aidbox merges the query string into `params`, so without it the policy would allow any request that carries `bulk-export-id` in its query string.
+
+On the OrgBAC route `/Organization/<org-id>/fhir/$export-status/<id>`, the id parameter is `params.bulk-export/id`.
+
+The same export can also be read and cancelled through `/fhir/$async/<id>` and `/$async-operations/<id>`. To restrict those routes, and to require the same scopes as the kick-off token, see [Restrict an operation to its requester](../async-operations.md#restrict-an-operation-to-its-requester).
+
+Exports started before 2612 have a BulkExportStatus resource and no tasks, so the policy denies their status. To let the client that started such an export read it, add a third branch to the `EXISTS` subquery:
+
+```sql
+UNION ALL
+SELECT 1 FROM bulkexportstatus
+ WHERE id = {{params.bulk-export-id}}
+   AND resource#>>'{requester,id}' = {{client.id}}
+```
+
+{% hint style="warning" %}
+A cancel of an export started before 2612 deletes its BulkExportStatus. After it, the branch finds no owner, so the client that started the export gets `403` instead of `404`.
+{% endhint %}

@@ -415,6 +415,8 @@ Aidbox builds the status from the export's tasks and signs the output URLs each 
 
 To cancel an export, send a DELETE request to the status endpoint. Aidbox cancels the export at once, so polling it afterwards returns `404`. The resource types Aidbox exports at that moment still finish uploading, files already uploaded stay in your storage, and Aidbox exports no further types. `DELETE /fhir/$async/<id>` and `POST /$async-operations/<id>/$cancel` cancel the export the same way.
 
+Every client that an access policy allows on `$export-status` can read and cancel any export. To limit an export to the client that started it, see [Restrict export status to the client that started it](configure-access-policies-for-bulk-api.md#restrict-export-status-to-the-client-that-started-it).
+
 {% tabs %}
 {% tab title="Request" %}
 **Rest console**

@@ -196,6 +196,7 @@
     * [$meta-delete](api/rest-api/other/meta-delete.md)
     * [SMART Health Cards](api/rest-api/other/smart-health-cards.md)
     * [Binary resource](api/rest-api/other/binary.md)
+* [Async operations](api/async-operations.md)
 * [Bulk API](api/bulk-api/README.md)
   * [Configure Access Policies for Bulk API](api/bulk-api/configure-access-policies-for-bulk-api.md)
   * [$dump](api/bulk-api/dump.md)
