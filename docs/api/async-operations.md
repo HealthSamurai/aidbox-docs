@@ -42,7 +42,7 @@ Aidbox keeps each task of an operation in the `db_scheduler.scheduled_tasks` tab
 | `organization.id` | Organization of an OrgBAC route, `/Organization/<id>/fhir/...` |
 | `session.scope` | Scopes of a token that Aidbox issued, as a JSON array |
 | `jwt.iss`, `jwt.sub`, `jwt.scope` | Claims of a JWT. `jwt.scope` is a string. |
-| `token.sub`, `token.client_id`, `token.scope` | Answer of the introspection endpoint for an opaque token. `token.scope` is a string. |
+| `token.iss`, `token.sub`, `token.client_id`, `token.scope` | Answer of the introspection endpoint for an opaque token. `token.scope` is a string. |
 
 Aidbox leaves out a field that the request has no value for, and records nothing else: no secrets, token values, or other claims. Which fields you get depends on how the client authenticates:
 
@@ -55,7 +55,7 @@ Aidbox leaves out a field that the request has no value for, and records nothing
 | SMART App Launch | `client.id`, `on-behalf.id`, `session.scope` |
 | Aidbox JWT (`token_format: jwt`) | The fields of the grant, plus `jwt.iss`, `jwt.sub`, and `jwt.scope` for a SMART app |
 | JWT checked by a [TokenIntrospector](../access-control/authentication/token-introspector.md) | `jwt.iss`, `jwt.sub`, `jwt.scope` |
-| Opaque token checked by a TokenIntrospector | `token.sub`, `token.client_id`, `token.scope` |
+| Opaque token checked by a TokenIntrospector | `token.sub`, `token.client_id`, `token.scope`, and `token.iss` when the endpoint answers it |
 
 Aidbox stores no scopes for a `password` grant token, even when the token response lists `scope`, so its requester has no `session.scope`.
 
@@ -99,7 +99,7 @@ Keep the `uri` check. Aidbox merges the query string into `params`, so a client 
 
 Aidbox allows a request when any policy allows it. Make sure that no other policy of the client allows these routes, or the owner check has no effect.
 
-To check a user instead of a client, compare `{requester,user,id}` with `{{user.id}}`. For a JWT from an external identity provider, compare both `{requester,jwt,iss}` with `{{jwt.iss}}` and `{requester,jwt,sub}` with `{{jwt.sub}}`.
+To check a user instead of a client, compare `{requester,user,id}` with `{{user.id}}`. For a JWT from an external identity provider, compare both `{requester,jwt,iss}` with `{{jwt.iss}}` and `{requester,jwt,sub}` with `{{jwt.sub}}`. For an opaque token, compare `{requester,token,sub}` with `{{token.sub}}`, and `{requester,token,iss}` with `{{token.iss}}` if your introspection endpoints answer `iss`: without it, the same `sub` from two endpoints looks the same.
 
 ### Routes to cover
 
@@ -116,6 +116,8 @@ Each route below reads or cancels an operation by its id. Restrict every one tha
 | `GET`, `DELETE /sdc/$workflow/<id>`, also under `/Organization/<org-id>` | `params.operation-id` |
 
 `GET /$async-operations` and `GET /sdc/$workflow` list the operations of every client. A policy can only allow or deny these lists as a whole.
+
+A `$batch-validate` without `Prefer: respond-async` validates in the request and runs no tasks, so it records no requester. An owner policy denies the status and `invalid-resources` routes of such a run to every client, the client that ran it included. Under an owner policy, run `$batch-validate` with `Prefer: respond-async`.
 
 {% hint style="warning" %}
 `DELETE /sdc/$workflow/<id>` deletes the tasks of the workflow. After it, a policy finds no owner, so the client that started the workflow gets `403` instead of `404`.
