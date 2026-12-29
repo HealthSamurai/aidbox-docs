@@ -199,6 +199,8 @@ DELETE /fhir/$async/<operation-id>
 {% endtab %}
 {% endtabs %}
 
+A cancel of an id that has no operation, or of an operation that is already cancelled, returns `404`.
+
 ## Custom compartment definition
 
 By default, `$purge` uses the standard server Patient CompartmentDefinition. You can provide a custom compartment definition to control exactly which resource types are purged.

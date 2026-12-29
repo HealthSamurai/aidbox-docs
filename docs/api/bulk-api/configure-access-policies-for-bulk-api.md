@@ -74,6 +74,15 @@ link:
 
 After the owner cancels the export, polling it returns `404` to the owner and `403` to other clients. Keep the `uri` check: Aidbox merges the query string into `params`, so without it the policy would allow any request that carries `bulk-export-id` in its query string.
 
-On the OrgBAC route `/Organization/<org-id>/fhir/$export-status/<id>`, the id parameter is `params.bulk-export/id`. Exports started before 2612 have a BulkExportStatus resource and no tasks, so the policy denies their status.
+On the OrgBAC route `/Organization/<org-id>/fhir/$export-status/<id>`, the id parameter is `params.bulk-export/id`.
+
+Exports started before 2612 have a BulkExportStatus resource and no tasks, so the policy denies their status. To let the client that started such an export read it, add a third branch to the `EXISTS` subquery:
+
+```sql
+UNION ALL
+SELECT 1 FROM bulkexportstatus
+ WHERE id = {{params.bulk-export-id}}
+   AND resource#>>'{requester,id}' = {{client.id}}
+```
 
 The same export can also be read and cancelled through `/fhir/$async/<id>` and `/$async-operations/<id>`. To restrict those routes, and to require the same scopes as the kick-off token, see [Restrict an operation to its requester](../async-operations.md#restrict-an-operation-to-its-requester).

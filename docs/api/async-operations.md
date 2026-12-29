@@ -50,11 +50,14 @@ Aidbox leaves out a field that the request has no value for, and records nothing
 | --- | --- |
 | Basic | `client.id` |
 | `client_credentials` grant | `client.id`, and `session.scope` when the token has scopes |
-| `password` grant | `client.id`, `user.id`, and `session.scope` when the token has scopes |
+| `password` grant | `client.id`, `user.id` |
+| `authorization_code` grant | `client.id`, `user.id`, and `session.scope` when the token has scopes |
 | SMART App Launch | `client.id`, `on-behalf.id`, `session.scope` |
-| Aidbox JWT (`token_format: jwt`) | `client.id`, `jwt.iss`, `jwt.sub`, `session.scope` |
+| Aidbox JWT (`token_format: jwt`) | The fields of the grant, plus `jwt.iss`, `jwt.sub`, and `jwt.scope` for a SMART app |
 | JWT checked by a [TokenIntrospector](../access-control/authentication/token-introspector.md) | `jwt.iss`, `jwt.sub`, `jwt.scope` |
 | Opaque token checked by a TokenIntrospector | `token.sub`, `token.client_id`, `token.scope` |
+
+Aidbox stores no scopes for a `password` grant token, even when the token response lists `scope`, so its requester has no `session.scope`.
 
 ```json
 {
@@ -127,4 +130,6 @@ AND task_data#>'{requester,session,scope}' @> {{session.scope}}
 AND task_data#>'{requester,session,scope}' <@ {{session.scope}}
 ```
 
-For a JWT from a TokenIntrospector, compare the strings `{requester,jwt,scope}` and `{{jwt.scope}}`.
+These conditions deny every request whose token has no stored scopes, the owner's included. Use them only for clients that get their tokens from the `client_credentials` or `authorization_code` grant or from SMART App Launch, not from the `password` grant.
+
+For a JWT from a TokenIntrospector, compare the strings `{requester,jwt,scope}` and `{{jwt.scope}}`. Aidbox compares them as strings, so a token with the same scopes in another order gets `403`.

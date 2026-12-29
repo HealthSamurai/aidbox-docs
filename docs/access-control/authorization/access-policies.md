@@ -92,15 +92,14 @@ on-behalf:
 # Session of a token that Aidbox issued (if any), without client, user and on-behalf
 session:
   id: 8f2b6c3a-5d1e-4a9b-b7c0-3e4f5a6b7c8d
-  resourceType: Session
   scope: [system/Patient.read, system/Observation.read]
   # ...
 
 # Answer of the introspection endpoint for an opaque token (if any)
 token: {active: true, sub: xxxxxxx, client_id: xxxxxxx, scope: system/*.read}
 
-# Operation of the matched route
-operation: {id: fhir-read, resourceType: Operation}
+# Operation of the matched route: FhirSearch for this search, FhirRead for a read
+operation: {id: FhirSearch, resourceType: Operation}
 
 # Request headers
 headers: {x-original-uri: '/fhir/Patient?name=John' ...}
