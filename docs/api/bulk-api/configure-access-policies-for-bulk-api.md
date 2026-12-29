@@ -85,4 +85,8 @@ SELECT 1 FROM bulkexportstatus
    AND resource#>>'{requester,id}' = {{client.id}}
 ```
 
+{% hint style="warning" %}
+A cancel of an export started before 2612 deletes its BulkExportStatus. After it, the branch finds no owner, so the client that started the export gets `403` instead of `404`.
+{% endhint %}
+
 The same export can also be read and cancelled through `/fhir/$async/<id>` and `/$async-operations/<id>`. To restrict those routes, and to require the same scopes as the kick-off token, see [Restrict an operation to its requester](../async-operations.md#restrict-an-operation-to-its-requester).
