@@ -72,6 +72,11 @@ The module can function without volume mounts, but we recommend mounting a volum
 Surescripts posts its callbacks to the module's `POST /api/rx` endpoint.
 Make that endpoint reachable from Surescripts and from no one else.
 
+When the module fails to save a callback that reports whether a message it sent was delivered, or the pharmacy's decision on a cancellation, it answers with an HTTP error.
+Surescripts is then expected to deliver the callback again up to 3 times.
+It waits at least 1 minute before the first redelivery, 5 minutes before the second, and 10 minutes before the third.
+If the module fails on every delivery, the callback is lost and the prescription does not get that result.
+
 ## Create an Application
 
 {% hint style="warning" %}
